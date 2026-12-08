@@ -1,4 +1,6 @@
 .venv/
+.allusion/
+dist/
 __pycache__/
 *.pyc
 .env

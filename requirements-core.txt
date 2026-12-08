@@ -1,0 +1,14 @@
+requests>=2.31,<3.0
+beautifulsoup4>=4.12,<5.0
+trafilatura>=1.8,<2.0
+ddgs>=9.0,<10.0
+pydantic>=2.6,<3.0
+pypdf>=7.3.1,<8
+fastembed>=0.9.1,<0.10
+# Security floors for dependencies used by parsing, downloads and model caches.
+certifi>=2026.11.20
+filelock>=4.3.3,<5
+pillow>=13.0.0,<14
+soupsieve>=4.1.4,<5
+# Needed for CFF/Type1 PDF text encodings; clean installs cannot rely on plotting tools.
+fonttools>=4.69.1,<5

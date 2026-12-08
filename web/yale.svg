@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" class="yale-rig" aria-hidden="true">
+  <defs>
+    <image id="@ID@-paint" href="@PAINT@" width="1254" height="1254"/>
+    <clipPath id="@ID@-neck"><path d="M0 0H1254V800L1000 848Q900 890 775 835L760 730H0Z"/></clipPath>
+    <clipPath id="@ID@-tail"><path d="M0 790H190L270 903L298 955L221 1035L204 1120H0Z"/></clipPath>
+    <clipPath id="@ID@-paw"><path d="M985 1000H1254V1190H1110L1035 1092L980 1085Z"/></clipPath>
+    <clipPath id="@ID@-near-horn"><path d="M70 55H700L798 430L850 501L822 552L745 502L682 420H70Z"/></clipPath>
+    <clipPath id="@ID@-far-horn"><path d="M839 501L896 452L1100 340L1254 205V435L1050 540L854 547Z"/></clipPath>
+    <clipPath id="@ID@-ear"><path d="M694 415L754 433L810 514L787 551L737 537L703 487Z"/></clipPath>
+    <mask id="@ID@-body-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+      <path fill="white" d="M0 795H1254V1254H0Z"/>
+      <path fill="black" d="M0 790H190L270 903L298 955L221 1035L204 1120H0Z"/>
+      <path fill="black" d="M1010 998H1254V1190H1110L1035 1092L1008 1085Z"/>
+    </mask>
+    <mask id="@ID@-head-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+      <path fill="white" d="M0 0H1254V1254H0Z"/>
+      <path fill="black" d="M70 55H700L798 430L850 501L822 535L745 502L682 420H70Z"/>
+      <path fill="black" d="M839 501L896 452L1100 340L1254 205V435L1050 531L854 537Z"/>
+      <path fill="black" d="M694 415L754 433L810 514L787 540L737 537L703 487Z"/>
+    </mask>
+  </defs>
+  <g class="yale-part yale-tail"><use href="#@ID@-paint" clip-path="url(#@ID@-tail)"/></g>
+  <g class="yale-part yale-foreleg"><use href="#@ID@-paint" clip-path="url(#@ID@-paw)"/></g>
+  <g class="yale-part yale-body"><use href="#@ID@-paint" mask="url(#@ID@-body-mask)"/></g>
+  <g class="yale-part yale-head">
+    <use href="#@ID@-paint" clip-path="url(#@ID@-neck)" mask="url(#@ID@-head-mask)"/>
+    <g class="yale-part yale-ear"><use href="#@ID@-paint" clip-path="url(#@ID@-ear)"/></g>
+    <g class="yale-part yale-far-horn"><use href="#@ID@-paint" clip-path="url(#@ID@-far-horn)"/></g>
+    <g class="yale-part yale-near-horn"><use href="#@ID@-paint" clip-path="url(#@ID@-near-horn)"/></g>
+    <g class="yale-part yale-eyelid">
+      <path d="M878 546Q901 539 919 558L915 568Q895 571 880 557Z" fill="#e8cda7"/>
+      <path d="M881 553Q900 567 916 558" fill="none" stroke="#654026" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

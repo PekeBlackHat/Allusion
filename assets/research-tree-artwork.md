@@ -1,0 +1,15 @@
+# Painted research tree
+
+Created with the built-in `image_gen` tool. Both PNGs preserve transparency. Style and edit reference: `assets/allusion-medieval-tree.png`, the existing Allusion tree. These images are embedded into the HTML; the leaf image is defined once and reused by the interactive SVG.
+
+## Bare tree
+
+Saved asset: `assets/allusion-research-tree-bare.png`
+
+Use case: precise-object-edit. Asset type: transparent painted tree illustration for Allusion's interactive research library. Image 1 is the edit target and exact artistic identity reference. Create the BARE WINTER VERSION of this same exquisite illuminated manuscript tree. Remove ALL green canopy leaves, all blossoms and all buds, revealing a richly drawn network of elegant asymmetrical twisting ivory limbs and fine tapering ink-and-gold twigs. Keep the broad round overall tree silhouette, extraordinary braided gilded roots, the supple ivory trunk with finely painted gold vine ornament, antique pen hatching, restrained olive shadow, parchment-colored tempera and burnished aged gold. Preserve the antique botanical manuscript feeling and the original flat hand-painted material detail. Simplify the surrounding ornamental frame into a delicate irregular gilt arch with restrained scrollwork, no leaves or flowers in the frame. Entire tree and roots visible with a small clear margin all around, centered square composition. The canopy should have graceful bare branching gaps where the app will later add interactive leaves. This must look like an actual miniature painted in an old manuscript, not a vector diagram, clip art, shiny 3D render, symmetrical fractal or game skill tree. No animals, no dragons, no lettering, no labels, no text, no scenery, no paper rectangle. Genuinely transparent background, including all gaps between branches. Preserve beautiful clean semi-transparent ink edges.
+
+## Painted leaf
+
+Saved asset: `assets/allusion-research-leaf.png`
+
+Use case: illustration-story. Asset type: one transparent interactive leaf for an illuminated manuscript tree in Allusion. Image 1 is a style reference only, specifically its original muted olive foliage with finely gilded veins and antique tempera brushwork. Paint ONE SINGLE exquisite irregular lobed oak/acanthus-like leaf, isolated, upright, pointed tip at top and a slender curved golden petiole ending at bottom center. The leaf should be broad at its upper middle, olive/sage green, with darker forest-green ink hatching, worn parchment highlights, a delicate aged gold outline and intricate gold veins. Match the exact hand-painted medieval botanical manuscript material of the reference. Slightly curling edges, asymmetrical organic contour, small painterly imperfections. Fill roughly the central 70 percent of a square transparent canvas vertically; do not crop any part. ONE leaf only, no branch, no clusters, no flowers, no animals, no frame, no text. No flat modern vector style, no glossy 3D. Genuinely transparent background with clean edges. Intended to be shown over the matching ivory-and-gold tree at small sizes, so retain a distinctive readable lobed silhouette.

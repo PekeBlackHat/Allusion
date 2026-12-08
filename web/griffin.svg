@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" class="griffin-rig" aria-hidden="true">
+  <defs>
+    <image id="@ID@-paint" href="@PAINT@" width="1254" height="1254"/>
+    <clipPath id="@ID@-wing"><path d="M100 0H785V480Q805 600 890 639Q929 689 883 744L827 793L705 780L560 719L450 705L100 575Z"/></clipPath>
+    <clipPath id="@ID@-head"><path d="M775 180H1254V650H1140Q1000 690 848 625L835 610L820 500L820 400Z"/></clipPath>
+    <clipPath id="@ID@-tail"><path d="M0 590H200L390 747L407 786L333 894L279 1033H0Z"/></clipPath>
+    <clipPath id="@ID@-talon"><path d="M1010 845L1130 780H1254V1025H1110L1010 985Z"/></clipPath>
+    <mask id="@ID@-body" maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+      <path fill="white" d="M0 0H1254V1254H0Z"/>
+      <path fill="black" d="M100 0H785V480Q805 600 890 639Q900 690 870 730L780 755L700 730L560 695L450 705L100 575Z"/>
+      <path fill="black" d="M775 180H1254V620H1140Q1000 650 848 605L835 595L820 500L820 400Z"/>
+      <path fill="black" d="M0 590H200L370 747L387 786L313 894L259 1033H0Z"/>
+      <path fill="black" d="M1050 875L1130 780H1254V1025H1110L1040 985Z"/>
+    </mask>
+  </defs>
+  <g class="griffin-part griffin-tail"><use href="#@ID@-paint" clip-path="url(#@ID@-tail)"/></g>
+  <g class="griffin-part griffin-talon"><use href="#@ID@-paint" clip-path="url(#@ID@-talon)"/></g>
+  <g class="griffin-part griffin-body"><use href="#@ID@-paint" mask="url(#@ID@-body)"/></g>
+  <g class="griffin-part griffin-head">
+    <use href="#@ID@-paint" clip-path="url(#@ID@-head)"/>
+    <g class="griffin-part griffin-eyelid">
+      <path d="M999 365Q1034 358 1061 379L1052 398Q1022 402 1002 384Z" fill="#ebd3ac"/>
+      <path d="M1003 379Q1030 396 1056 380" fill="none" stroke="#634027" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g class="griffin-part griffin-wing"><use href="#@ID@-paint" clip-path="url(#@ID@-wing)"/></g>
+</svg>

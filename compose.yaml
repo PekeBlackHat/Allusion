@@ -1,0 +1,53 @@
+services:
+  allusion:
+    build: .
+    image: allusion-private:local
+    command: ["python", "server.py", "--shared", "--host", "0.0.0.0", "--public-url", "https://${ALLUSION_DOMAIN:?Set ALLUSION_DOMAIN in .env}"]
+    restart: unless-stopped
+    init: true
+    environment:
+      ALLUSION_DATA_DIR: /data
+    volumes:
+      - allusion_data:/data
+    # No published backend port: only Caddy can expose the app.
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # Local evidence assessment measured ~2.03 GiB before concurrent work.
+    mem_limit: ${ALLUSION_MEMORY_LIMIT:-4g}
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ALLUSION_DOMAIN: ${ALLUSION_DOMAIN:?Set ALLUSION_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      allusion:
+        condition: service_healthy
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  allusion_data:
+  caddy_data:
+  caddy_config:

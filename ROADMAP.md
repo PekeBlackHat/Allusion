@@ -1,5 +1,18 @@
 # Allusion Roadmap
 
+## Standing boundary: standalone Allusion and M007
+
+Allusion remains a standalone, general-purpose, question-first research tool with
+its manuscript identity and existing evidence/review safeguards. HYDRUS develops
+its quantitative foundation independently. At M007, consider an optional,
+versioned adapter for anomalies, research leads and source-linked findings; no
+integration or refactoring is authorized now. Never move existing research
+between projects automatically. See [M007_BOUNDARY.md](M007_BOUNDARY.md) for the
+current input/export inventory, coupling notes and future acceptance constraints.
+
+The version sections below are the earlier roadmap, not an authorization to
+override this boundary or a statement of current implementation status.
+
 ## Version 1.0
 
 Current Features

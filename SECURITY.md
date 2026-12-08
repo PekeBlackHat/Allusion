@@ -60,7 +60,9 @@ Allusion operates exclusively on:
 * Public search results
 * Publicly accessible webpages
 
-No personal user data is collected, stored, sold, or transmitted by the project itself.
+Shared deployments store recipient labels and research activity and expose that
+history only to the owner. Questions are sent to search providers. See PRIVACY.md
+for the local/shared distinction and the disclosure shown to recipients.
 
 Generated reports may contain information obtained from publicly available sources. Users are responsible for reviewing source material and complying with applicable laws and terms of service.
 

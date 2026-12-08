@@ -1,0 +1,31 @@
+.dispatch-beast{border:0;padding:0;background:none;cursor:pointer;color:var(--gold);line-height:1}
+.dispatch-beast:focus-visible{outline:1px solid var(--gold);outline-offset:6px;border-radius:12px}
+.griffin-rig{display:block;width:100%;height:auto;overflow:visible;transform:scaleX(-1)}
+.dispatch-beast .griffin-rig{height:auto;filter:drop-shadow(0 6px 12px #0002)}
+.dispatch-companion .griffin-rig{height:100%}
+.griffin-part{transform-box:view-box}
+.griffin-body{transform-origin:750px 1050px;animation:griffin-breathe 6.4s ease-in-out infinite}
+.griffin-wing{transform-origin:860px 699px;animation:griffin-wing-settle 12s ease-in-out infinite}
+.griffin-head{transform-origin:994px 627px;animation:griffin-watch 14s ease-in-out infinite}
+.griffin-tail{transform-origin:382px 779px;animation:griffin-tail-swish 10.4s ease-in-out infinite}
+.griffin-talon{transform-origin:1062px 920px;animation:griffin-claw-rest 17s ease-in-out infinite}
+.griffin-eyelid{opacity:0;animation:griffin-blink 6.7s linear infinite}
+[data-griffin-gesture] .griffin-wing{animation:griffin-wing-greet 3.8s ease-in-out 1}
+[data-griffin-gesture] .griffin-head{animation:griffin-look 3.8s ease-in-out 1}
+[data-griffin-gesture] .griffin-tail{animation:griffin-tail-greet 3.8s ease-in-out 1}
+[data-griffin-gesture] .griffin-talon{animation:griffin-claw-greet 3.8s ease-in-out 1}
+.griffin-paused .griffin-part{animation-play-state:paused!important}
+@keyframes griffin-breathe{0%,100%{transform:scaleY(1)}48%{transform:scaleY(1.012)}}
+@keyframes griffin-wing-settle{0%,58%,100%{transform:rotate(0)}70%{transform:rotate(2deg)}82%{transform:rotate(-1deg)}}
+@keyframes griffin-watch{0%,48%,100%{transform:rotate(0)}61%,73%{transform:rotate(-2deg)}85%{transform:rotate(.8deg)}}
+@keyframes griffin-tail-swish{0%,50%,100%{transform:rotate(0)}65%{transform:rotate(5deg)}78%{transform:rotate(-4deg)}90%{transform:rotate(1deg)}}
+@keyframes griffin-claw-rest{0%,75%,100%{transform:rotate(0)}84%,89%{transform:rotate(-3deg)}}
+@keyframes griffin-blink{0%,34%,38%,77%,81%,100%{opacity:0}35%,37%,78%,80%{opacity:1}}
+@keyframes griffin-wing-greet{0%,100%{transform:rotate(0)}22%{transform:rotate(5deg)}45%{transform:rotate(-3deg)}66%{transform:rotate(2deg)}85%{transform:rotate(-.5deg)}}
+@keyframes griffin-look{0%,100%{transform:rotate(0)}24%,43%{transform:rotate(-4deg)}66%{transform:rotate(2deg)}85%{transform:rotate(-.8deg)}}
+@keyframes griffin-tail-greet{0%,100%{transform:rotate(0)}20%{transform:rotate(8deg)}42%{transform:rotate(-6deg)}65%{transform:rotate(4deg)}83%{transform:rotate(-1deg)}}
+@keyframes griffin-claw-greet{0%,25%,100%{transform:rotate(0)}45%,62%{transform:rotate(-7deg)}82%{transform:rotate(1deg)}}
+@media(prefers-reduced-motion:reduce){.griffin-rig .griffin-part{animation:none!important;transform:none!important}.griffin-eyelid{opacity:0}}
+@media print{.griffin-rig .griffin-part{animation:none!important;transform:none!important}.griffin-eyelid{opacity:0}}
+
+.dispatch-beast{display:block;line-height:0}.dispatch-beast>img{display:block;width:100%;height:auto;transform:scaleX(-1)}

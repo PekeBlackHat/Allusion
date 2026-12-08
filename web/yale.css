@@ -1,0 +1,29 @@
+/* Pivots are in the original 1254px artwork's coordinate system. */
+.yale-part{transform-box:view-box}
+.yale-body{transform-origin:640px 1100px;animation:yale-breathe 5.8s ease-in-out infinite}
+.yale-head{transform-origin:888px 826px;animation:yale-attentive 13s ease-in-out infinite}
+.yale-tail{transform-origin:265px 946px;animation:yale-tail-swish 10.7s ease-in-out infinite}
+.yale-foreleg{transform-origin:1009px 1047px;animation:yale-paw-rest 17s ease-in-out infinite}
+.yale-near-horn{transform-origin:808px 517px;animation:yale-horn-turn 19s ease-in-out infinite}
+.yale-far-horn{transform-origin:858px 520px;animation:yale-far-horn-turn 19s ease-in-out infinite}
+.yale-ear{transform-origin:779px 527px;animation:yale-ear-flick 9.3s ease-in-out infinite}
+.yale-eyelid{opacity:0;animation:yale-blink 7.1s linear infinite}
+.yale-beast[data-gesture] .yale-head,.yale-companion[data-gesture] .yale-head{animation:yale-look 3.6s ease-in-out 1}
+.yale-beast[data-gesture] .yale-tail,.yale-companion[data-gesture] .yale-tail{animation:yale-tail-greet 3.6s ease-in-out 1}
+.yale-beast[data-gesture] .yale-foreleg,.yale-companion[data-gesture] .yale-foreleg{animation:yale-paw-lift 3.6s ease-in-out 1}
+.yale-beast[data-gesture] .yale-near-horn,.yale-companion[data-gesture] .yale-near-horn{animation:yale-horn-greet 3.6s ease-in-out 1}
+.yale-paused .yale-part{animation-play-state:paused!important}
+@keyframes yale-breathe{0%,100%{transform:scaleY(1)}48%{transform:scaleY(1.014)}}
+@keyframes yale-attentive{0%,48%,100%{transform:rotate(0)}59%,69%{transform:rotate(-1.6deg)}80%{transform:rotate(.8deg)}}
+@keyframes yale-tail-swish{0%,58%,100%{transform:rotate(0)}66%{transform:rotate(6deg)}76%{transform:rotate(-4deg)}87%{transform:rotate(2deg)}}
+@keyframes yale-paw-rest{0%,73%,100%{transform:rotate(0)}80%,85%{transform:rotate(-4deg)}92%{transform:rotate(1deg)}}
+@keyframes yale-horn-turn{0%,64%,100%{transform:rotate(0)}74%,81%{transform:rotate(-2.2deg)}}
+@keyframes yale-far-horn-turn{0%,65%,100%{transform:rotate(0)}76%,83%{transform:rotate(2deg)}}
+@keyframes yale-ear-flick{0%,31%,45%,100%{transform:rotate(0)}34%{transform:rotate(-7deg)}37%{transform:rotate(3deg)}41%{transform:rotate(-4deg)}}
+@keyframes yale-blink{0%,37%,41%,76%,80%,100%{opacity:0}38%,40%,77%,79%{opacity:1}}
+@keyframes yale-look{0%,100%{transform:rotate(0)}23%,42%{transform:rotate(-4deg)}64%{transform:rotate(2.5deg)}84%{transform:rotate(-.8deg)}}
+@keyframes yale-tail-greet{0%,100%{transform:rotate(0)}18%{transform:rotate(9deg)}37%{transform:rotate(-6deg)}57%{transform:rotate(5deg)}78%{transform:rotate(-2deg)}}
+@keyframes yale-paw-lift{0%,24%,100%{transform:rotate(0)}44%,60%{transform:rotate(-8deg)}80%{transform:rotate(1deg)}}
+@keyframes yale-horn-greet{0%,100%{transform:rotate(0)}25%,46%{transform:rotate(-3.5deg)}72%{transform:rotate(1deg)}}
+@media(prefers-reduced-motion:reduce){.yale-rig .yale-part{animation:none!important;transform:none!important}.yale-eyelid{opacity:0}}
+@media print{.yale-rig .yale-part{animation:none!important;transform:none!important}.yale-eyelid{opacity:0}}

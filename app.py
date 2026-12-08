@@ -1,285 +1,143 @@
+from pathlib import Path
+import base64
+import logging
+
 import streamlit as st
-from allusion import AllusionAgent, save_report
+from allusion import AllusionAgent, save_report, source_rank
 
-LOGO_PATH = "assets/allusion_logo.png"
+ROOT = Path(__file__).resolve().parent
+LOGO_PATH = ROOT / "assets" / "allusion_logo.png"
 
-st.set_page_config(
-    page_title="Allusion",
-    page_icon="📜",
-    layout="wide",
-)
-
-st.markdown(
-    """
-    <style>
-    .stApp {
-        background:
-            radial-gradient(circle at top left, rgba(173, 205, 142, 0.18), transparent 35%),
-            radial-gradient(circle at top right, rgba(212, 184, 121, 0.14), transparent 30%),
-            linear-gradient(135deg, #061512 0%, #0B1F19 45%, #11130F 100%);
-        color: #F2EBCB;
-    }
-
-    [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #071712 0%, #10251D 100%);
-        border-right: 1px solid rgba(212, 184, 121, 0.25);
-    }
-
-    h1, h2, h3 {
-        color: #F5EBC7;
-        letter-spacing: 0.03em;
-    }
-
-    .hero-card {
-    padding: 2rem;
-    border-radius: 24px;
-    background: rgba(10, 31, 25, 0.72);
-    border: 1px solid rgba(212, 184, 121, 0.35);
-
-    box-shadow:
-        0 0 20px rgba(173, 205, 142, 0.12),
-        0 0 50px rgba(173, 205, 142, 0.08),
-        0 0 90px rgba(212, 184, 121, 0.05);
-}
-
-    .hero-title {
-        font-size: 3.2rem;
-        font-weight: 700;
-        letter-spacing: 0.22em;
-        color: #F4EBC9;
-        margin-bottom: 0.25rem;
-    }
-
-    .hero-subtitle {
-        color: #B6D28D;
-        font-size: 1.05rem;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-    }
-
-    .hero-text {
-        color: #D8CFAC;
-        font-size: 1.05rem;
-        margin-top: 1rem;
-        line-height: 1.7;
-    }
-
-    .metric-card {
-        padding: 1rem;
-        border-radius: 18px;
-        background: rgba(17, 44, 34, 0.65);
-        border: 1px solid rgba(173, 205, 142, 0.25);
-    }
-
-    .stButton > button {
-        background: linear-gradient(135deg, #B6D28D 0%, #D4B879 100%);
-        color: #071712;
-        border: none;
-        border-radius: 14px;
-        font-weight: 700;
-        padding: 0.7rem 1.4rem;
-    }
-
-    .stTextInput input {
-    background-color: rgba(8, 25, 20, 0.95);
-    color: #F5EBC7;
-    border: 1px solid rgba(212, 184, 121, 0.55);
-    border-radius: 14px;
-
-    box-shadow:
-        0 0 10px rgba(182, 210, 141, 0.15),
-        0 0 20px rgba(182, 210, 141, 0.10),
-        0 0 40px rgba(212, 184, 121, 0.08);
-
-    transition: all 0.3s ease;
-}
-
-.stTextInput input:focus {
-    border: 1px solid rgba(182, 210, 141, 0.9);
-
-    box-shadow:
-        0 0 15px rgba(182, 210, 141, 0.35),
-        0 0 35px rgba(182, 210, 141, 0.20),
-        0 0 70px rgba(212, 184, 121, 0.15);
-}
-
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-    }
-
-    .stTabs [data-baseweb="tab"] {
-        background-color: rgba(17, 44, 34, 0.7);
-        border-radius: 12px;
-        color: #D8CFAC;
-        padding: 10px 18px;
-    }
-
-    .stTabs [aria-selected="true"] {
-        background: linear-gradient(135deg, rgba(182, 210, 141, 0.35), rgba(212, 184, 121, 0.28));
-        color: #F5EBC7;
-    }
-
-    a {
-        color: #B6D28D !important;
-    }
-
-    .small-muted {
-        color: #9CA98B;
-        font-size: 0.9rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-col_logo, col_title = st.columns([1, 4])
-
-with col_logo:
-    st.image(LOGO_PATH, width=420)
-
-with col_title:
-    st.markdown(
-        """
-        <div class="hero-card">
-            <div class="hero-title">ALLUSION</div>
-            <div class="hero-subtitle">Research Scout for Emerging Ideas</div>
-            <div class="hero-text">
-                Discover public sources, trace weak signals, and trailblaze your projects
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+st.set_page_config(page_title="Allusion · Research Scout", page_icon="🌳", layout="wide")
+st.markdown(f"<style>{(ROOT / 'assets' / 'theme.css').read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 with st.sidebar:
-    st.header("Search Settings")
+    st.markdown('<div class="sidebar-brand">A<span>✧</span></div><div class="eyebrow">THE RESEARCH DESK</div>', unsafe_allow_html=True)
+    st.header("Shape your search")
+    st.caption("A little direction. Room for discovery.")
+    max_results = st.slider("Sources to explore", min_value=5, max_value=100, value=20, step=5)
+    include_social = st.checkbox("Include social & video sources", value=False)
+    source_focus = st.selectbox('Source focus', ['all', 'primary', 'secondary'])
+    with st.expander("Advanced settings"):
+        delay = st.slider("Delay between fetches", min_value=0.0, max_value=3.0, value=0.75, step=0.25)
+        verbose = st.checkbox("Research debug mode", value=False)
+    st.divider()
+    st.markdown('<div class="eyebrow">HOW IT WORKS</div>', unsafe_allow_html=True)
+    st.markdown("**01 · Explore**  \nSearch public pages and papers.\n\n**02 · Connect**  \nFind sources that match your question.\n\n**03 · Keep**  \nDownload your research as a report.")
+    st.divider()
+    st.caption("Public sources. An open mind.\n\nFollow the evidence wherever it grows.")
 
-    max_results = st.slider(
-        "Max results",
-        min_value=5,
-        max_value=100,
-        value=20,
-        step=5,
-    )
+logo_data = base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
+st.markdown(f"""
+<div class="masthead"><div class="wordmark">ALLUSION <span>✧</span></div><span class="masthead-note">YOUR FIELD GUIDE TO THE INTERESTING</span></div>
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="seed-dot"></span> DISCOVER · CONNECT · GROW</div>
+    <h1>Curiosity takes<br><em>root here.</em></h1>
+    <p>Follow a question into the unexpected. Unearth useful papers,<br class="desktop-break"> hidden connections, and ideas worth exploring.</p>
+    <div class="hero-footnote">A research scout for whatever draws you in.</div>
+  </div>
+  <div class="hero-art"><img src="data:image/png;base64,{logo_data}" alt="Allusion’s flowering tree, surrounded by a gold compass and parchment scroll"></div>
+</section>
+""", unsafe_allow_html=True)
 
-    delay = st.slider(
-        "Delay between fetches",
-        min_value=0.0,
-        max_value=3.0,
-        value=0.75,
-        step=0.25,
-    )
-
-    include_social = st.checkbox(
-        "Include social/video sources",
-        value=False,
-    )
-
-    verbose = st.checkbox(
-        "Research Debug Mode",
-        value=False,
-    )
-
-st.markdown("## Discover Hidden Signals")
-
-st.caption("Emerging Ideas • Hidden Patterns • Project Inspiration")
-
-topic = st.text_input(
-    "Research topic",
-    placeholder='Example: "underexplored AI agent architectures"',
-)
-
-run = st.button("Run Allusion", type="primary")
+st.markdown('<div class="section-heading"><span class="eyebrow">01 / PLANT A QUESTION</span><span class="section-note">Every discovery starts somewhere.</span></div>', unsafe_allow_html=True)
+with st.form("research_search", border=False):
+    topic = st.text_input("What are you curious about?", placeholder="A question, a niche interest, an idea you can’t let go of…")
+    search_col, hint_col = st.columns([1, 3])
+    with search_col:
+        run = st.form_submit_button("Explore sources  ↗", type="primary", use_container_width=True)
+    with hint_col:
+        st.caption("Be specific, stay curious. A subject and a question make a great starting point.")
 
 if run:
     if not topic.strip():
-        st.warning("Enter a research topic first.")
+        st.warning("Plant a question first: enter a topic to explore.")
     else:
-        with st.spinner("Exploring public sources..."):
-            agent = AllusionAgent(
-                delay_seconds=delay,
-                include_social=include_social,
-                verbose=verbose,
-            )
+        try:
+            with st.spinner("Following the roots of your question…"):
+                agent = AllusionAgent(delay_seconds=delay, include_social=include_social, verbose=verbose)
+                report = agent.explore(topic.strip(), max_results=max_results, source_focus=source_focus)
+                path = save_report(report, topic.strip())
+                st.session_state["research_report"] = report
+                st.session_state["research_path"] = str(path)
+        except Exception as exc:
+            st.error("This search could not finish. Please try again.")
+            if verbose:
+                st.exception(exc)
+            logging.exception("Research search failed")
 
-            report = agent.explore(
-                topic.strip(),
-                max_results=max_results,
-            )
-
-            path = save_report(report, topic.strip())
-
-        st.success(f"Report saved to: {path}")
-
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <strong>Sources collected:</strong> {len(report.sources)} &nbsp; | &nbsp;
-                <strong>Niche signals:</strong> {len(report.niche_signals)} &nbsp; | &nbsp;
-                <strong>Themes:</strong> {len(report.themes)} &nbsp; | &nbsp;
-                <strong>Allusions:</strong> {len(report.allusions)}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-        tab1, tab2, tab3, tab4 = st.tabs(
-            [
-                "Report",
-                "Signal Map",
-                "Ranked Sources",
-                "Raw Markdown",
-            ]
-        )
-
-        with tab1:
-            st.markdown(report.markdown)
-
-        with tab2:
-            st.subheader("What Looks Niche")
-            for signal in report.niche_signals:
-                st.write(f"- {signal}")
-
-            st.divider()
-
-            st.subheader("Repeated Themes")
-            for theme in report.themes:
-                st.write(f"- {theme}")
-
-            st.divider()
-
-            st.subheader("Allusions in the Machine")
-            for item in report.allusions:
-                st.write(f"- {item}")
-
-        with tab3:
-            ranked = sorted(
-                report.sources,
-                key=lambda d: d.niche_score,
-                reverse=True,
-            )
-
-            for doc in ranked:
-                st.markdown(f"### [{doc.title}]({doc.url})")
-                st.write(f"**Domain:** {doc.domain}")
-                st.write(f"**Status:** {doc.status}")
-                st.write(f"**Niche Score:** {doc.niche_score:.0f}/100")
-                st.write(f"**Mainstream Score:** {doc.mainstream_score:.0f}/100")
-
+report = st.session_state.get("research_report")
+if report is None:
+    st.markdown("""
+<div class="empty-state">
+  <div class="empty-symbol">✧</div>
+  <div><h3>A little curiosity goes a long way.</h3><p>Your sources and discoveries will grow here. Start with something you’ve always wanted to understand.</p></div>
+</div>
+<div class="inspiration"><span>PATHS YOU COULD FOLLOW</span><p>Ancient pigments <i>·</i> Bird migration <i>·</i> Fermentation science <i>·</i> Experimental architecture</p></div>
+""", unsafe_allow_html=True)
+else:
+    st.divider()
+    st.markdown('<div class="eyebrow">02 / THE FIELD NOTES</div>', unsafe_allow_html=True)
+    st.subheader(report.topic)
+    st.caption("Saved to your research archive · " + report.generated_at.replace("T", " · "))
+    usable = [doc for doc in report.sources if doc.status in {"ok", "thin_text"}]
+    matched = [doc for doc in usable if doc.relevance_score > 0]
+    metric_cols = st.columns(3)
+    for col, label, value in zip(metric_cols, ["Sources found", "Readable sources", "Query matches"], [len(report.sources), len(usable), len(matched)]):
+        col.metric(label, value)
+    if not report.sources:
+        st.info("No sources came back this time. Try a different phrase or a narrower question.")
+    tab_sources, tab_report, tab_signals, tab_export = st.tabs(["Sources", "Research brief", "Connections", "Export"])
+    with tab_sources:
+        st.caption("Ordered by query relevance, with discovery signals as a secondary factor. Scores are heuristics, not quality ratings.")
+        kind = st.selectbox('Show sources', ['all', 'primary', 'secondary', 'mixed', 'tertiary', 'unclassified'], index=['all', 'primary', 'secondary', 'mixed', 'tertiary', 'unclassified'].index(report.source_focus))
+        visible = [d for d in report.sources if kind == 'all' or (d.historical_source_type == kind and (kind not in {'primary','secondary'} or d.source_assessment.query_match is not False and not d.duplicate_of))]
+        st.caption(f'{len(visible)} of {len(report.sources)} candidates shown. Exports preserve all candidates.')
+        for index, doc in enumerate(sorted(visible, key=source_rank, reverse=True), start=1):
+            with st.container(border=True):
+                main, score = st.columns([5, 1])
+                with main:
+                    st.caption(f"{index:02d} / {doc.domain} · {doc.status.replace('_', ' ')}")
+                    st.markdown(f"### [{doc.title}]({doc.url})")
+                    if doc.relevance_reasons:
+                        st.write(doc.relevance_reasons[0])
+                    elif doc.niche_reasons:
+                        st.write(doc.niche_reasons[0])
+                with score:
+                    st.metric("Research rank", f"{source_rank(doc):.0f}")
                 if doc.keywords:
-                    st.write("**Keywords:** " + ", ".join(doc.keywords[:8]))
-
-                if doc.niche_reasons:
-                    st.write(f"**Why it matters:** {doc.niche_reasons[0]}")
-
-                st.divider()
-
-        with tab4:
+                    st.caption(" / ".join(doc.keywords[:6]))
+                with st.expander("Why this source?"):
+                    st.write(f'**Source role:** {doc.historical_source_type} · **Classification confidence:** {doc.source_assessment.confidence} (heuristic)')
+                    for reason in doc.historical_source_reasons:
+                        st.write(reason)
+                    st.json(doc.source_metadata)
+                    for evidence in doc.source_assessment.evidence:
+                        st.caption(f'{evidence.field}, characters {evidence.start}–{evidence.end}')
+                        st.text(evidence.quote)
+                    st.write(f"**Query relevance:** {doc.relevance_score:.0f}/100 · **Discovery score:** {doc.niche_score:.0f}/100 · **Mainstream score:** {doc.mainstream_score:.0f}/100")
+                    for reason in doc.relevance_reasons + doc.niche_reasons:
+                        st.write(f"- {reason}")
+    with tab_report:
+        st.markdown(report.markdown)
+    with tab_signals:
+        st.subheader("Research leads")
+        for signal in report.niche_signals:
+            st.write(f"- {signal}")
+        st.divider()
+        st.subheader("Repeated themes")
+        for theme in report.themes:
+            st.write(f"- {theme}")
+        st.divider()
+        st.subheader("Possible connections")
+        for item in report.allusions:
+            st.write(f"- {item}")
+    with tab_export:
+        st.subheader("Keep your discoveries")
+        st.caption("A Markdown report you can read, annotate, or take into your next project.")
+        st.download_button("Download research brief  ↓", data=report.markdown, file_name="allusion_report.md", mime="text/markdown")
+        with st.expander("View Markdown"):
             st.code(report.markdown, language="markdown")
 
-            st.download_button(
-                label="Download Markdown Report",
-                data=report.markdown,
-                file_name="allusion_report.md",
-                mime="text/markdown",
-            )
+st.markdown('<footer class="page-footer"><span>ALLUSION</span><span>Discover deeply. Connect thoughtfully. Grow.</span><span>✧</span></footer>', unsafe_allow_html=True)
