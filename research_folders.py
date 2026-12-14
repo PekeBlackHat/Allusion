@@ -34,7 +34,23 @@ class FolderStore:
                 CREATE TABLE IF NOT EXISTS branch_names(
                 folder_id TEXT NOT NULL, name_key TEXT NOT NULL, label TEXT NOT NULL,
                 PRIMARY KEY(folder_id,name_key),
-                FOREIGN KEY(folder_id) REFERENCES folders(id) ON DELETE CASCADE);''')
+                FOREIGN KEY(folder_id) REFERENCES folders(id) ON DELETE CASCADE);
+                CREATE TABLE IF NOT EXISTS report_titles(
+                owner TEXT NOT NULL, report_id TEXT NOT NULL, title TEXT NOT NULL,
+                PRIMARY KEY(owner,report_id));''')
+
+    def report_titles(self,owner):
+        with self.connect() as db:
+            return dict(db.execute('SELECT report_id,title FROM report_titles WHERE owner=?',(owner,)).fetchall())
+
+    def rename_report(self,owner,report_id,title):
+        if not isinstance(title,str) or len(title.strip())>160 or any(ord(c)<32 for c in title):
+            raise ValueError('Use a title of up to 160 characters, on one line.')
+        title=title.strip()
+        with self.connect() as db:
+            if title:db.execute('INSERT OR REPLACE INTO report_titles VALUES(?,?,?)',(owner,report_id,title))
+            else:db.execute('DELETE FROM report_titles WHERE owner=? AND report_id=?',(owner,report_id))
+        return title
 
     @contextmanager
     def connect(self):
@@ -120,7 +136,33 @@ class FolderStore:
 
     def move(self,owner,report_ids,folder_id):
         with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE');self._move(db,owner,report_ids,folder_id)
+            db.execute('BEGIN IMMEDIATE')
+            before={rid:(row[0] if (row:=db.execute('SELECT folder_id FROM members WHERE owner=? AND report_id=?',(owner,rid)).fetchone()) else None) for rid in dict.fromkeys(report_ids)}
+            self._move(db,owner,report_ids,folder_id)
+            affected={f for f in [folder_id,*before.values()] if f}
+            return {'before':before,'destination':folder_id,'revisions':{f:self._folder(db,owner,f)['revision'] for f in affected}}
+
+    def restore_move(self,owner,receipt):
+        """Restore a whole move atomically, refusing to overwrite newer organization."""
+        if not isinstance(receipt,dict) or not isinstance(receipt.get('before'),dict) or not isinstance(receipt.get('revisions'),dict):
+            raise ValueError('Choose a recent move to undo.')
+        before=receipt['before'];destination=receipt.get('destination');revisions=receipt['revisions']
+        if not before or len(before)>200 or any(not isinstance(r,str) or (f is not None and not isinstance(f,str)) for r,f in before.items()) or (destination is not None and not isinstance(destination,str)):
+            raise ValueError('Invalid move history.')
+        affected={f for f in [destination,*before.values()] if f}
+        if set(revisions)!=affected or any(type(v) is not int for v in revisions.values()):
+            raise ValueError('Invalid project revisions.')
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            for f in affected:
+                if self._folder(db,owner,f)['revision']!=revisions[f]:
+                    raise RuntimeError('Projects changed since this move. Refresh and move the items explicitly; nothing was undone.')
+            for rid in before:
+                row=db.execute('SELECT folder_id FROM members WHERE owner=? AND report_id=?',(owner,rid)).fetchone()
+                if (row[0] if row else None)!=destination:
+                    raise RuntimeError('Research moved again. Refresh and choose its destination; nothing was undone.')
+            for target in set(before.values()):
+                self._move(db,owner,[rid for rid,f in before.items() if f==target],target)
 
     def add_report(self,owner,folder_id,report_id):
         """Capacity check and assignment stay atomic if a folder changes mid-search."""

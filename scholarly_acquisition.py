@@ -53,6 +53,53 @@ def capture_issue(doc):
     return ''
 
 
+def citation_trails(run):
+    """Project one report's recorded bibliography. No inferred edges or network access."""
+    works = run.get('works', {})
+    outgoing, nodes, incoming = {}, {}, set()
+    for edge in run.get('citation_edges', []):
+        if edge.get('relation') != 'registry_reference':
+            continue
+        source, target = edge.get('source'), edge.get('target')
+        if not all(isinstance(s, str) and s and s == doi(s) for s in (source, target)) or source == target:
+            continue
+        work = works.get(source, {})
+        # The edge log and the saved DOI bibliography must agree. A title
+        # lookup, an ordinary hyperlink or a proposed bridge cannot close a chain.
+        if (work.get('identity') != 'exact_doi' or work.get('doi') != source
+                or work.get('id') != source or target not in work.get('references', [])):
+            continue
+        outgoing.setdefault(source, {})[target] = True
+        incoming.add(target)
+        for key in (source, target):
+            item = works.get(key, {})
+            nodes[key] = dict(title=item.get('title') or key, doi=key)
+
+    # Visit each edge once. Only an ancestor of the current walk can close
+    # a loop. Joining an already completed path is ordinary shared provenance.
+    trails, visited = [], set()
+    starts = sorted(outgoing, key=lambda key: key in incoming)
+    for start in starts:
+        if start in visited:
+            continue
+        stack = [(start, iter(outgoing[start]))]
+        ancestors = {start}
+        visited.add(start)
+        while stack:
+            node, targets = stack[-1]
+            target = next(targets, None)
+            if target is None:
+                ancestors.remove(node)
+                stack.pop()
+            elif target in visited or target not in outgoing:
+                trails.append(dict(path=[n for n, _ in stack]+[target], loop=target in ancestors))
+            else:
+                stack.append((target, iter(outgoing[target])))
+                visited.add(target)
+                ancestors.add(target)
+    return dict(nodes=nodes, trails=trails)
+
+
 def crossref_record(item):
     identifier=doi(item.get('DOI',''))
     return dict(id=identifier,doi=identifier,title=plain((item.get('title') or [''])[0]),

@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const template = fs.readFileSync(new URL('../web/Allusion.template.html', import.meta.url), 'utf8');
-const script = template.match(/<script>([\s\S]*?)<\/script>/)[1].replace('{{BESTIARY_SCRIPT}}',fs.readFileSync(new URL('../web/bestiary.js',import.meta.url),'utf8')).replace('{{GRIFFIN_RIG}}',fs.readFileSync(new URL('../web/griffin.svg',import.meta.url),'utf8')).replace('{{YALE_RIG}}',fs.readFileSync(new URL('../web/yale.svg',import.meta.url),'utf8')).replace('{{FOLDERS_SCRIPT}}',fs.readFileSync(new URL('../web/folders.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/workspace.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/investigation.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/adaptive.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/hypothesis.js',import.meta.url),'utf8')).replace('{{ATLAS_SCRIPT}}',fs.readFileSync(new URL('../web/atlas.js',import.meta.url),'utf8')).replace('{{NEWS_SCRIPT}}',fs.readFileSync(new URL('../web/evidence.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/news.js',import.meta.url),'utf8'));
+const script = template.match(/<script>([\s\S]*?)<\/script>/)[1].replace('{{BESTIARY_SCRIPT}}',fs.readFileSync(new URL('../web/bestiary.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/arbor-beasts.js',import.meta.url),'utf8')).replace('{{YALE_RIG}}',fs.readFileSync(new URL('../web/yale.svg',import.meta.url),'utf8')).replace('{{FOLDERS_SCRIPT}}',fs.readFileSync(new URL('../web/folders.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/workspace.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/investigation.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/adaptive.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/hypothesis.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/concordance.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/associations.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/hunt.js',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../web/living-manuscript.js',import.meta.url),'utf8')).replace('{{ATLAS_SCRIPT}}',fs.readFileSync(new URL('../web/atlas.js',import.meta.url),'utf8')).replace('{{INTENT_SCRIPT}}',fs.readFileSync(new URL('../web/intent.js',import.meta.url),'utf8'));
 new vm.Script(script); // Check the complete script, including event bindings.
 const logic = script.split("let printDetails=[];")[0];
-const context = vm.createContext({URL, document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
+const context = vm.createContext({URL, clearTimeout:()=>{}, document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
 vm.runInContext(logic, context);
 const report = {
   topic:'Test <img src=x onerror=alert(1)>', generated_at:'2026-10-05',
@@ -60,49 +60,6 @@ assert.ok(!vm.runInContext('reportDocument(normalizeReport(assessmentInput))',co
 context.assessmentInput.sources[0].duplicate_of='https://example.org/earlier-copy';
 assert.equal(vm.runInContext("filteredSources(normalizeReport(assessmentInput),'primary').length",context),0);
 assert.equal(vm.runInContext("filteredSources(normalizeReport(assessmentInput),'all').length",context),1);
-const claim='Researchers measured a 30 percent reduction in methane emissions using seaweed cattle feed in controlled farm trials.';
-context.newsInput={topic:'Seaweed <script>bad</script>',mode:'news',markdown:'News report',sources:[
- {title:'Lead',url:'https://example.org/article',domain:'example.org',status:'ok',text:claim,news:{coverage:'article_excerpt',published:'2026-10-22',date_status:'in_range',role:'reporting',excerpt:claim}},
- {title:'Study',url:'https://journal.org/study',domain:'journal.org',status:'ok',text:claim,news:{}}
-],stories:[{id:'story',title:'Lead',lead_url:'https://example.org/article',urls:['https://example.org/article'],verification:'supported',outlets:1,checks:['<img src=x onerror=alert(1)>'],support:[{url:'https://journal.org/study',title:'Study',passage:claim,kind:'linked_document'}]}]};
-assert.equal(vm.runInContext('normalizeReport(newsInput).stories[0].verification',context),'supported');
-const newsHTML=vm.runInContext('reportDocument(normalizeReport(newsInput))',context);
-assert.ok(newsHTML.includes('Evidence checked'));
-assert.ok(newsHTML.includes(claim));
-assert.ok(!newsHTML.includes('<script>'));
-assert.ok(!newsHTML.includes('<img src=x'));
-// Evidence trails separate matching passages, unresolved links, and repeated coverage.
-context.newsInput.sources[0].news.evidence_links=[
-  {url:'https://journal.org/study',title:'Study'},
-  {url:'https://archive.org/document',title:'Unretrieved <img src=x onerror=alert(1)>'},
-  {url:'javascript:alert(1)',title:'Unsafe link'}
-];
-let trailHTMLResult=vm.runInContext('newsCards(normalizeReport(newsInput))',context);
-assert.ok(trailHTMLResult.includes('Linked source · matching passage'));
-assert.ok(trailHTMLResult.includes('Not retrieved · connection unchecked'));
-assert.ok(trailHTMLResult.includes('class="evidence-unresolved"')||trailHTMLResult.includes('evidence-branch evidence-unresolved'));
-assert.ok(!trailHTMLResult.includes('<img src=x'));
-assert.ok(!trailHTMLResult.includes('href="javascript:'));
-const evidenceExport=vm.runInContext('reportDocument(normalizeReport(newsInput))',context);
-assert.ok(evidenceExport.includes('<details class="news-evidence evidence-trail" open>'));
-assert.ok(evidenceExport.includes('<details class="evidence-node" open>'));
-assert.ok(evidenceExport.includes('<details class="evidence-notes" open>'));
-context.newsInput.sources.push({title:'Syndicated copy',url:'https://copy.org/article',domain:'copy.org',status:'ok',text:claim,news:{copy_of:'https://example.org/article'}});
-context.newsInput.stories[0].urls.push('https://copy.org/article');
-trailHTMLResult=vm.runInContext('newsCards(normalizeReport(newsInput))',context);
-assert.ok(trailHTMLResult.includes('Overlapping copy'));
-assert.ok(trailHTMLResult.includes('Repeated wording is not additional corroboration.'));
-context.newsInput.stories[0].support[0].passage='A fabricated supporting passage not found in the actual retrieved study content.';
-assert.equal(vm.runInContext('normalizeReport(newsInput).stories[0].verification',context),'unverified');
-assert.ok(vm.runInContext("newsCards(normalizeReport(newsInput),'supported')",context).includes('The evidence comes first'));
-trailHTMLResult=vm.runInContext('newsCards(normalizeReport(newsInput))',context);
-assert.ok(trailHTMLResult.includes('No supporting passage established'));
-assert.ok(trailHTMLResult.includes('Read · no matching passage established'));
-assert.ok(!trailHTMLResult.includes('A fabricated supporting passage'));
-context.newsInput.stories[0].support=[{url:'https://example.org/article',title:'Self-reference',passage:claim,kind:'linked_document'}];
-assert.equal(vm.runInContext('normalizeReport(newsInput).stories[0].verification',context),'unverified');
-context.newsInput.sources[0].news.coverage='snippet_only';
-assert.ok(vm.runInContext('newsCards(normalizeReport(newsInput))',context).includes('Its discovery snippet cannot stand in for a checked article.'));
 context.assessmentInput.sources[0].duplicate_of='';
 context.assessmentInput.sources[0].source_assessment.query_match=false;
 assert.equal(vm.runInContext("filteredSources(normalizeReport(assessmentInput),'primary').length",context),0);
@@ -155,6 +112,24 @@ context.growth.push(context.growth[0],{id:'import-123',topic:'Imported'},{id:'ba
 assert.equal(vm.runInContext('treeReports(growth).length',context),3);
 context.manyReports=Array.from({length:150},(_,i)=>({id:'report-'+String(i).padStart(3,'0'),topic:'Question '+i}));
 const matureTree=vm.runInContext('accountTreeHTML(manyReports)',context);
+// Check the whole rotated leaf (paint, pointer target and keyboard outline).
+// Test separation along both the plate axes and the leaf's own axes.
+const forkSlots=vm.runInContext('Array.from({length:TREE_CAPACITY},(_,i)=>treeSlot(i))',context);
+assert.equal(new Set(forkSlots.map(p=>[p.x,p.y].join(','))).size,120);
+for(const [i,p] of forkSlots.entries()){
+  const theta=p.angle*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta);
+  const leaf=[[-32,-64],[28,-64],[28,5],[-32,5]].map(([x,y])=>
+    [p.x+p.scale*(x*c-y*s),p.y+p.scale*(x*s+y*c)]);
+  for(const [beast,l,t,r,b] of [['Manticore',261,300,321,392],['Tail',174,269,212,321],['Hydra',452,305,543,412]]){
+    const face=[[l,t],[r,t],[r,b],[l,b]];
+    const clear=[[1,0],[0,1],[c,s],[-s,c]].some(([u,v])=>{
+      const project=([x,y])=>x*u+y*v;
+      const a=leaf.map(project),b=face.map(project);
+      return Math.max(...a)<Math.min(...b)||Math.max(...b)<Math.min(...a);
+    });
+    assert.ok(clear,`Leaf ${i} overlaps ${beast}`);
+  }
+}
 assert.equal((matureTree.match(/class="canopy-leaf/g)||[]).length,120);
 assert.ok(matureTree.includes('<strong>150</strong>'));
 assert.ok(matureTree.includes('Showing the latest 120 leaves'));
@@ -185,7 +160,7 @@ assert.ok(amethystTree.includes('data-tier="amethyst"'));
 assert.equal((amethystTree.match(/class="canopy-leaf/g)||[]).length,120); // Upgrades never empty the canopy.
 assert.ok(amethystTree.includes('<strong>360</strong>'));
 // A delayed library response must not restore the previous person's tree after sign-out.
-const raceContext=vm.createContext({URL,document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
+const raceContext=vm.createContext({URL,clearTimeout:()=>{},document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
 vm.runInContext(logic,raceContext);
 vm.runInContext("let releaseHistory; let renders=0; connected=true; recipientKey='alice'; api=url=>url==='/api/folders'?Promise.resolve([{id:'private-folder',name:'Private folder'}]):new Promise(resolve=>releaseHistory=resolve); renderHistory=()=>renders++;",raceContext);
 const pendingHistory=vm.runInContext('loadHistory()',raceContext);
@@ -201,14 +176,7 @@ assert.ok(!admin.includes('.innerHTML'));
 const built = fs.readFileSync(new URL('../Allusion.html', import.meta.url), 'utf8');
 assert.ok(!built.includes('{{HERO_IMAGE}}'));
 assert.ok(built.includes('data:image/png;base64,'));
-assert.ok(!/\{\{(?:GRIFFIN_RIG|GRIFFIN_IMAGE|BESTIARY_SCRIPT)\}\}/.test(built));
-// Hero and result mascots must resolve their own paint and clipping definitions.
-const griffinRigs=vm.runInContext("griffinRigMarkup('data:image/png;base64,AA==','hero')+griffinRigMarkup('data:image/png;base64,AA==','report')",context);
-const griffinIds=[...griffinRigs.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
-assert.equal(new Set(griffinIds).size,griffinIds.length);
-for(const match of griffinRigs.matchAll(/(?:href="#|url\(#)([^"\)]+)/g))assert.ok(griffinIds.includes(match[1]));
-assert.ok(!griffinRigs.includes('@ID@'));
-assert.ok(!griffinRigs.includes('@PAINT@'));
+assert.ok(!/\{\{(?:BESTIARY_SCRIPT)\}\}/.test(built));
 assert.ok(!built.includes('<script src='));
 console.log('HTML script, report export escaping, CSV handling, import validation, and embedded artwork checks passed.');
 
@@ -249,7 +217,7 @@ assert.ok(!webExport.includes('href="javascript:'));
 assert.ok(webExport.includes('not an academic discipline'));
 
 // A late GET must not resurrect a map after Clear map has completed.
-const mapRace=vm.createContext({URL,document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
+const mapRace=vm.createContext({URL,clearTimeout:()=>{},document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
 vm.runInContext(logic,mapRace);
 vm.runInContext("connected=true;recipientKey='alice';atlasSelection='sample';atlasMap={version:1};renderResearchAtlas=()=>{};loadHistory=async()=>{};let releaseMap;api=(url,options)=>options?Promise.resolve({cleared:true}):new Promise(resolve=>releaseMap=resolve);",mapRace);
 const pendingMap=vm.runInContext("loadAtlasMap('sample','alice')",mapRace);
@@ -308,9 +276,9 @@ assert.ok(!vm.runInContext("atlasHTML([],'folder:directions',directionMap)",cont
 
 // A folder query carries the exact destination and chosen search interpretation.
 const queryElements={'folder-refresh-map':{checked:false},'folder-query':{value:'Plant vascular fluid transport'},'folder-query-mode':{value:'words'},'folder-query-sources':{value:'primary'},'folder-query-context':{value:'history'}};
-const queryContext=vm.createContext({URL,document:{getElementById:id=>queryElements[id]||null,documentElement:{outerHTML:'<html></html>'}}});
+const queryContext=vm.createContext({URL,clearTimeout:()=>{},document:{getElementById:id=>queryElements[id]||null,documentElement:{outerHTML:'<html></html>'}}});
 vm.runInContext(logic,queryContext);
-vm.runInContext("connected=true;libraryFolder='destination';let sent,chosenIntent;openFolderMap=()=>{};setResearchMode=()=>{};setContinuation=()=>{};setIntent=value=>chosenIntent=value;submitResearch=async(...args)=>{sent=args;return {job_id:'test'};};folderQueryDrafts.set('destination','draft');",queryContext);
+vm.runInContext("connected=true;libraryFolder='destination';let sent,chosenIntent;openFolderMap=()=>{};setContinuation=()=>{};setIntent=value=>chosenIntent=value;submitResearch=async(...args)=>{sent=args;return {job_id:'test'};};folderQueryDrafts.set('destination','draft');",queryContext);
 await vm.runInContext('researchIntoFolder()',queryContext);
 assert.equal(vm.runInContext('sent[1].folder_id',queryContext),'destination');
 assert.equal(vm.runInContext('sent[1].refresh_map',queryContext),false);
@@ -391,9 +359,9 @@ assert.ok(listMap.includes('map-connection-list'));
 assert.ok(listMap.includes('data-bridge="hydraulics"'));
 assert.ok(!listMap.includes('<img src=x'));
 vm.runInContext("atlasDisplay='branches';",context);
-const moveContext=vm.createContext({URL,document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
+const moveContext=vm.createContext({URL,clearTimeout:()=>{},document:{getElementById:()=>null,documentElement:{outerHTML:'<html></html>'}}});
 vm.runInContext(logic,moveContext);
-vm.runInContext("connected=true;researchFolders=[{id:'a',name:'A',report_ids:['source']},{id:'b',name:'B',report_ids:[]}];let moves=[];changeFolder=async data=>moves.push(data);",moveContext);
+vm.runInContext("connected=true;researchFolders=[{id:'a',name:'A',report_ids:['source']},{id:'b',name:'B',report_ids:[]}];let moves=[];toast=()=>{};changeFolder=async data=>{moves.push(data);};",moveContext);
 await vm.runInContext("moveResearchItem('source','a')",moveContext);
 assert.equal(vm.runInContext('moves.length',moveContext),0);
 await vm.runInContext("moveResearchItem('source','b')",moveContext);
@@ -479,3 +447,257 @@ context.document.getElementById=()=>({value:''});
 await vm.runInContext('continueReportInProject()',context);
 assert.equal(vm.runInContext('savingAtOpen',context),false,'Project actions must be enabled when the destination renders');
 console.log('Empty search recovery and enabled report-to-project actions passed.');
+
+context.continuityFixture={status:'complete',tasks:[{status:'ready'},{status:'deferred'}],settings:{searches:3,reads:8},counters:{cache_hits:2},continuation:{note:'<script>unsafe</script>'}};
+const continuityMarkup=vm.runInContext('researchContinuityHTML(continuityFixture)',context);
+assert.ok(continuityMarkup.includes('Prepare next research round'));
+assert.ok(continuityMarkup.includes('2 directions remain'));
+assert.ok(continuityMarkup.includes('independent corroboration'));
+assert.ok(continuityMarkup.includes('Export previous research log'));
+assert.ok(!continuityMarkup.includes('<script>'));
+context.continuityFixture.status='running';
+assert.ok(!vm.runInContext('researchContinuityHTML(continuityFixture)',context).includes('data-adaptive-continue'));
+console.log('Explicit research continuity, prior-log access and untrusted text escaping passed.');
+// Organization routes operate on explicit selections, including filtered-out selections.
+vm.runInContext("selectedReports=new Set(['source','other']);",moveContext);
+assert.deepEqual(Array.from(vm.runInContext("movementIds('source')",moveContext)),['source','other']);
+assert.deepEqual(Array.from(vm.runInContext("movementIds('unselected')",moveContext)),['unselected']);
+await vm.runInContext("moveResearchItems(['source','source','other'],'b')",moveContext);
+assert.deepEqual(Array.from(vm.runInContext('moves.at(-1).report_ids',moveContext)),['source','other']);
+const moveCount=vm.runInContext('moves.length',moveContext);
+await vm.runInContext("moveResearchItems(['source'],'missing')",moveContext);
+assert.equal(vm.runInContext('moves.length',moveContext),moveCount);
+vm.runInContext("entries=[{id:'one',topic:'Original question',source_titles:['A hidden acquired source'],item_kind:'question'},{id:'two',topic:'Different question',source_titles:[],item_kind:'source'}];imported.clear();researchFolders=[];libraryFolder='*';librarySearch='hidden acquired';libraryKind='all';",moveContext);
+assert.deepEqual(Array.from(vm.runInContext('visibleLibraryItems().map(r=>r.id)',moveContext)),['one']);
+vm.runInContext("librarySearch='';libraryKind='source';",moveContext);
+assert.deepEqual(Array.from(vm.runInContext('visibleLibraryItems().map(r=>r.id)',moveContext)),['two']);
+console.log('Batch selection, explicit destinations, deduplication and saved-source title search passed.');
+context.runItem={investigation_question:'Root <script>question</script>',investigation_directions:['<img src=x onerror=alert(1)> direction'],investigation_direction_count:1};
+const runDetails=vm.runInContext("libraryFolder='project';investigationRunDetails(runItem)",context);
+assert.ok(runDetails.includes('&lt;script&gt;')&&runDetails.includes('&lt;img'));
+assert.ok(!runDetails.includes('<script>')&&!runDetails.includes('<img'));
+assert.ok(runDetails.includes('Refine this direction'));
+context.parentFixture={topic:'Parent report',query:'Objective',sources:[],markdown:'',search_queries:['Specific source direction'],research_memory:{}};
+vm.runInContext("let selectedProjectTab='';let lineageRequests=[];api=async path=>{lineageRequests.push(path);return parentFixture;};selectProjectTab=tab=>{selectedProjectTab=tab;};busy=false;atlasJob='';",context);
+await vm.runInContext("refineSavedDirection('Specific source direction','parent')",context);
+assert.equal(vm.runInContext('selectedProjectTab',context),'investigation');
+assert.equal(vm.runInContext('currentRefinement().parentId',context),'parent');
+assert.equal(vm.runInContext('currentRefinement().direction',context),'Specific source direction');
+assert.deepEqual(Array.from(vm.runInContext('lineageRequests',context)),['/api/reports/parent']);
+context.lineageFixture={objective:'<script>bad</script>',mode:'challenge',question:'Specific question',constraints:'Captured scope',aliases:[['term','alias']],evidence:[{title:'<img src=x>',url:'javascript:bad',report_id:'parent',status:'ok',scope:'Page 3'}],unresolved:[{kind:'reported_limit',text:'<script>limit</script>'}],claims:[]};
+const lineageMarkup=vm.runInContext("lineageContextHTML(lineageFixture,'parent',true)",context);
+assert.ok(lineageMarkup.includes('Read parent investigation'));
+assert.ok(lineageMarkup.includes('&lt;script&gt;')&&!lineageMarkup.includes('<script>'));
+assert.ok(!lineageMarkup.includes('<img')&&!lineageMarkup.includes('javascript:bad'));
+assert.ok(lineageMarkup.includes('not add independent corroboration'));
+vm.runInContext("libraryFolder='other'",context);
+assert.equal(vm.runInContext('currentRefinement()',context),null);
+console.log('Research lineage drafting, parent navigation, safe context rendering and project isolation passed.');
+
+context.namedReport={...report,display_title:'A title <script>unsafe</script>'};
+const renamedReportExport=vm.runInContext('reportDocument(normalizeReport(namedReport))',context);
+assert.ok(renamedReportExport.includes('<h1>A title &lt;script&gt;unsafe&lt;/script&gt;</h1>'));
+assert.equal(vm.runInContext('normalizeReport(namedReport).topic',context),report.topic);
+assert.ok(template.includes('id="report-rename-form"')&&template.includes('Use automatic title'));
+console.log('Custom report title escaping, preserved original topic and rename controls passed.');
+
+vm.runInContext("researchFolders=[{id:'empty',name:'Empty folder',report_ids:[]}];connected=true;folderSaving=false;",context);
+const dragRow=vm.runInContext("historyResearchRow({id:'unfiled',topic:'A saved question',sources:2})",context);
+assert.ok(dragRow.includes('draggable="true"')&&dragRow.includes('data-research-item="unfiled"'));
+assert.ok(dragRow.includes('research-drag')&&dragRow.includes('data-item-menu'));
+const emptyCards=vm.runInContext('projectCardsHTML(researchFolders)',context);
+assert.ok(emptyCards.includes('data-drop-folder="empty"')&&emptyCards.includes('Empty folder · drop research here'));
+context.dropNode={closest:()=>({dataset:{dropFolder:''}})};
+assert.equal(vm.runInContext('researchDropTarget(dropNode).id',context),'');
+context.dropNode={closest:()=>({dataset:{dropFolder:'unknown'}})};
+assert.equal(vm.runInContext('researchDropTarget(dropNode)',context),null);
+assert.ok(template.includes('id="empty-folder-dialog"')&&!template.includes('id="saved-research-dialog"'));
+console.log('Sidebar research dragging, empty-folder destinations, Unfiled target and picker removal passed.');
+// Concordance uses literal folder names and captured manifests, never HTML from evidence.
+vm.runInContext("researchFolders=[{id:'a',name:'<script>folder</script>',report_ids:['parent']},{id:'empty',name:'Empty',report_ids:[]}];graftFocus='<img src=x>';graftSelection=new Set(['a']);connected=true;",context);
+const graftForm=vm.runInContext('graftControlsHTML()',context);
+assert.ok(graftForm.includes('&lt;script&gt;folder&lt;/script&gt;'));
+assert.ok(graftForm.includes('&lt;img src=x&gt;')&&!graftForm.includes('<img src=x>'));
+assert.ok(/value="empty"[^>]*disabled/.test(graftForm));
+context.graftFixture={id:'g',created:'2026-12-13',stale:true,current_names:{a:'Renamed'},conditions:{model:'local',semantic_limit:800,pair_limit:6000},scope:{folders:[{id:'a',name:'<script>old</script>',report_ids:['parent'],profile:{question:'<img src=x>',context:'scope'}}],reports:{parent:{topic:'Parent',version:'captured-v1'}}}};
+const scopeMarkup=vm.runInContext('graftScopeHTML(graftFixture)',context);
+assert.ok(scopeMarkup.includes('earlier snapshot')&&scopeMarkup.includes('captured-v1'));
+assert.ok(!scopeMarkup.includes('<script>old</script>')&&!scopeMarkup.includes('<img src=x>'));
+// Reading a slow saved graft must not restore an account that has since changed.
+vm.runInContext("let finishGraft;api=()=>new Promise(r=>finishGraft=r);graftCurrent=null;graftEpoch=0;recipientKey='one';",context);
+context.clearTimeout=()=>{};
+const staleGraft=vm.runInContext("readGraft('old')",context);
+vm.runInContext("recipientKey='two';graftEpoch++;finishGraft(graftFixture)",context);
+await staleGraft;
+assert.equal(vm.runInContext('graftCurrent',context),null);
+new vm.Script(built.match(/<script>([\s\S]*?)<\/script>/)[1]);
+for(const name of ['amphisbaena','parandrus','basilisk','manticore','hydra']){
+ assert.ok(built.includes('arbor-'+name));
+ assert.ok(fs.readFileSync(new URL('../web/'+name+'.svg',import.meta.url),'utf8').includes('<mask'));
+}
+console.log('Concordance snapshot escaping, stale-account isolation, and articulated built assets passed.');
+// Graph navigation must explain indirect routes and never invent links.
+context.discoveryGraph={nodes:['a','b','c','d'].map(id=>({id})),edges:[{a:'a',b:'b',branch_id:'ab'},{a:'b',b:'c',branch_id:'bc'}]};
+const discoveredPaths=vm.runInContext("associationPaths(discoveryGraph,'a')",context);
+assert.equal(discoveredPaths.get('c').length,2);assert.equal(discoveredPaths.has('d'),false);
+assert.equal(vm.runInContext("associationPaths(discoveryGraph,'private').size",context),0);
+context.discoveryValue={graph:context.discoveryGraph,scope:{version:'v',reports:{a:{topic:'Seed'},b:{topic:'<script>unsafe</script>'},c:{topic:'Third'},d:{topic:'Isolated'}},folders:[{id:'one',name:'Project one',report_ids:['a']},{id:'two',name:'Project two',report_ids:['b','c','d']}]},map:{bridges:[{id:'ab',direction:'Shared process'},{id:'bc',direction:'Another association'}]}};
+context.discoveryActivation={seed:'a',scores:{a:.5,b:.3,c:.2,d:.8}};
+const related=vm.runInContext('rankedAssociations(discoveryValue,discoveryActivation)',context);
+assert.deepEqual(Array.from(related,r=>r.id),['b','c']);
+vm.runInContext("workspaceBeast=()=>'';treeSeed='a';",context);
+const marginalia=vm.runInContext('treeDiscoveryHTML(discoveryValue,discoveryActivation)',context);
+assert.ok(marginalia.includes('Indirect route · 2 associations')&&marginalia.includes('not confidence or verification'));
+assert.ok(marginalia.includes('&lt;script&gt;unsafe&lt;/script&gt;')&&!marginalia.includes('<script>unsafe'));
+assert.ok(marginalia.includes('data-tree-relationship="ab"')&&marginalia.includes('data-tree-relationship="bc"'));
+console.log('Associative navigation routes, disconnected-node exclusion and marginalia escaping passed.');
+// Hunts are separate immutable results. Text is escaped, and switching accounts
+// while reading a slow hunt cannot restore the old corpus.
+vm.runInContext("graftCurrent=discoveryValue;treeSeed='a';huntQuestion='<img src=x>';activeHunt={id:'h',status:'complete',result:{bridges:[],passage_index:{semantic_passages:3,lexical_passages:5}},reviews:[]};",context);
+const huntMarkup=vm.runInContext('huntPanelHTML(graftCurrent)',context);
+assert.ok(huntMarkup.includes('&lt;img src=x&gt;')&&!huntMarkup.includes('<img src=x>'));
+for(const name of ['New cross-folder leads','New within-folder leads','Revisit'])assert.ok(huntMarkup.includes(name));
+assert.ok(huntMarkup.includes('No connections qualified. Your Graft is still saved.'));
+const groups=vm.runInContext(`activeHunt.discovery={one:{group:'revisit',historical:true,location:'within'},two:{group:'within',familiar_sources:true}};
+ huntGroupsHTML([{id:'one',category:'nearby',direction:'<old>'},{id:'two',category:'beyond',direction:'other'},{id:'three',direction:'legacy'}])`,context);
+assert.match(vm.runInContext("huntSummaryHTML([{id:'one'},{id:'two'}])",context),/No new cross-folder lead qualified/);
+assert.ok(huntMarkup.indexOf('No connections qualified')<huntMarkup.indexOf('Shape the hunt'));
+assert.match(groups,/New within-folder leads · 1[\s\S]*Beyond the familiar · Familiar sources, different passages/);
+assert.match(groups,/Revisit · 1[\s\S]*&lt;old&gt;[\s\S]*Historical match · Within folder/);
+assert.match(groups,/Continuity uncertain · 1/);
+assert.doesNotMatch(groups,/Previously shown|Opened|Previously saved/);
+assert.ok(!huntMarkup.includes('Captured passages ready to inspect')&&huntMarkup.includes('approves the local comparison'));
+assert.match(vm.runInContext("activeHunt.result.bridges=[{id:'one',direction:'note'}];huntPanelHTML(graftCurrent)",context),/1 candidate · all unverified/);
+vm.runInContext("activeHunt.result.bridges=[]",context);
+vm.runInContext("huntCandidate='one';activeHunt.reviews=[{candidate_id:'one',decision:'kept_lead'},{candidate_id:'one',decision:'dismissed'}];",context);
+assert.equal(vm.runInContext("huntDecision(activeHunt,'one')",context),'dismissed');
+vm.runInContext("let finishHunt;api=()=>new Promise(r=>finishHunt=r);recipientKey='first';graftCurrent={...discoveryValue,id:'g'};activeHunt=null;",context);
+const pendingHunt=vm.runInContext("loadHunt('h')",context);
+vm.runInContext("recipientKey='second';resetHunt();finishHunt({id:'h',status:'complete',result:{bridges:[]}})",context);
+await pendingHunt;
+assert.equal(vm.runInContext('activeHunt',context),null);
+assert.ok(fs.readFileSync(new URL('../web/panther.svg',import.meta.url),'utf8').includes('panther-tail'));
+console.log('Panther categories, empty results, explicit review, escaping and stale-account isolation passed.');
+
+// Living manuscript reuses the same research scope and exact evidence pair.
+vm.runInContext("researchFolders=[{id:'a',name:'<script>x</script>',report_ids:['r1','r2']},{id:'b',name:'Other',report_ids:['r2','r3']}];graftSelection=new Set(['a','b']);",context);
+assert.equal(vm.runInContext('manuscriptScope().count',context),3);
+assert.equal(vm.runInContext('manuscriptScope().valid',context),true);
+vm.runInContext("researchFolders[1].report_ids=Array.from({length:30},(_,i)=>'s'+i)",context);
+assert.equal(vm.runInContext('manuscriptScope().valid',context),false);
+assert.equal(vm.runInContext('manuscriptScope().count',context),32);
+assert.equal(vm.runInContext("manuscriptPigment('stable')",context),vm.runInContext("manuscriptPigment('stable')",context));
+vm.runInContext("graftSelection.clear();graftSelection.add('a');",context);
+assert.equal(vm.runInContext('manuscriptScope().valid',context),false);
+vm.runInContext("treePaintHTML=()=>'<g data-original-paint></g>'",context);
+const loom=vm.runInContext('manuscriptSelectionHTML()',context);
+assert.ok(loom.includes('&lt;script&gt;x&lt;/script&gt;')&&!loom.includes('<script>x</script>'));
+assert.ok(loom.includes('scope, not discovered relationships'));
+assert.ok(!loom.includes('data-tree-relationship'));
+const livingSource=fs.readFileSync(new URL('../web/living-manuscript.js',import.meta.url),'utf8');
+assert.ok(!/api\(/.test(livingSource),'View transformations must not execute research');
+assert.ok(livingSource.includes("$('manuscript-tree-slot').append($('account-tree'))"),'Preserve the original tree node and handlers');
+assert.ok(livingSource.includes('prefers-reduced-motion'));
+console.log('Living manuscript scope limits, deduplication, safe text, identity and no-execution view boundaries passed.');
+
+// The third folio can display a gap or an assessment without inventing a quote
+// or attributing a machine's language to the author.
+context.document.addEventListener=()=>{};
+vm.runInContext(fs.readFileSync(new URL('../web/third-face.js',import.meta.url),'utf8'),context);
+const noCapture=context.thirdSource({record:{title:'Empty',url:'javascript:alert(1)'}});
+assert.match(noCapture,/No capture locator recorded/);
+assert.match(noCapture,/No exact passage was saved/);
+assert.doesNotMatch(noCapture,/<blockquote|javascript:/);
+const savedCapture=context.thirdSource({record:{excerpt:'word <b> one',url:'https://example.org/test.pdf',provenance:{page:4,locator:'Page 4'}}});
+assert.match(savedCapture,/word &lt;b&gt; one/);
+assert.match(savedCapture,/test.pdf#page=4/);
+assert.match(context.thirdReason({evidence:[]},{}),/No reasoning was recorded/);
+const challenge=context.thirdReason({text:'changed',evidence:[{id:'c',stance:'challenges',record:{title:'Other'}}]},
+ {id:'a',note:'Provisional Codex assessment',reasoning:{claim_text:'before',rationale:'My note'}});
+for(const phrase of ['Machine assessment','My note','earlier wording','Read challenge · Other'])assert.ok(challenge.includes(phrase));
+
+// Drive the same reversible timeline without a browser clock or research data.
+{
+ let now=0,frame,focused,reduce=false;
+ const el=()=>({style:{setProperty(){}},remove(){},removeAttribute(){this.style={setProperty(){}};},
+  focus(){focused=this;},setAttribute(){}});
+ const button=el(),title=el(),panel={...el(),hidden:true},plate={scrollIntoView(){dialog.scrollTop=820;},
+  getBoundingClientRect:()=>({top:90,bottom:300})};
+ const dialog={dataset:{stage:'pair'},scrollTop:490,clientHeight:840,classList:{contains:()=>false}};
+ const state={dialog,body:{querySelector:q=>q==='.tf-plate'?plate:button}};
+ const scope=vm.createContext({document:{addEventListener(){}},$:id=>id==='tf-reason'?panel:title,
+  performance:{now:()=>now},matchMedia:q=>({matches:q.includes('max-width')||reduce}),
+  requestAnimationFrame:f=>{frame=f;return 1;},cancelAnimationFrame:()=>{frame=null;}});
+ vm.runInContext(fs.readFileSync(new URL('../web/third-face.js',import.meta.url),'utf8'),scope);
+ scope.thirdCurrent=()=>true;
+ scope.thirdMotion=()=>({mobile:true,tip:12,width:300,sheet:el(),tail:el(),lip:el(),west:el(),east:el(),thread:el(),panel});
+ const advance=ms=>frame(now+=ms);
+ scope.thirdUnfold(state,true);
+ advance(180);
+ assert.equal(state.motion.tail.style.transform,'scaleY(0)');
+ assert.notEqual(state.motion.lip.style.transform,'scaleY(1)');
+ advance(600);
+ assert.equal(panel.style.opacity,0);
+ assert.equal(state.motion.tail.style.transform,'scaleY(1)');
+ const fold=state.motion.sheet.style.transform;
+ scope.thirdUnfold(state,false);
+ assert.equal(state.motion.sheet.style.transform,fold);
+ advance(800);
+ assert.equal(focused,button);
+ assert.equal(dialog.scrollTop,490);
+ assert.ok(panel.hidden&&!state.motion);
+ scope.thirdUnfold(state,true);
+ advance(1400);
+ assert.equal(panel.style.opacity,0);
+ advance(360);
+ assert.equal(focused,title);
+ scope.thirdUnfold(state,false);
+ advance(310);
+ assert.equal(panel.style.opacity,0);
+ assert.equal(state.motion.sheet.style.transform,'scaleY(1)');
+ advance(1460);
+ assert.equal(dialog.scrollTop,490);
+ reduce=true;
+ scope.thirdUnfold(state,true);
+ assert.ok(!panel.hidden&&!frame&&focused===title);
+ scope.thirdUnfold(state,false);
+ assert.ok(panel.hidden&&!frame&&focused===button);
+ console.log('Third Face mouth-first reveal, late ink, interruption, scroll, focus and reduced motion passed.');
+}
+
+{
+ const book=vm.createContext({document:{addEventListener(){}},safeURL:u=>u||''});
+ vm.runInContext(fs.readFileSync(new URL('../web/awaken.js',import.meta.url),'utf8'),book);
+ const rows=[{id:'a',topic:'Same'},{id:'b',parent_report_id:'a'},{id:'c',parent_report_id:'b'},{id:'d',topic:'Same'}];
+ assert.equal(book.serpentKin(rows,'b').map(k=>k.report.id).join(','),'a,c');
+ assert.equal(book.serpentKin(rows,'d').length,0);
+ assert.equal(book.serpentKin(rows.slice(1),'b').length,1);
+ const link={record:{url:'https://example.org/folio'}};
+ const claims=[{id:'a',text:'A',evidence:[link,link]},{id:'b',text:'B',evidence:[]}];
+ const group={claims:['a','b'],wording:['A','B']};
+ assert.equal(book.hydraMembers(group,claims).length,2);
+ assert.equal(book.hydraShared(claims).length,0);
+ claims[1].evidence.push(link);
+ assert.equal(book.hydraShared(claims).length,1);
+ const other={id:'c',text:'C',evidence:[{record:{url:'https://example.org/other'}}]};
+ const three=[claims[0],other,claims[1]];
+ const dependency=book.hydraShared(three);
+ const plan=book.hydraArrangement(three,dependency);
+ assert.equal(plan.pair.join(','),'0,2');
+ assert.equal(plan.order.join(','),'0,2,1');
+ assert.equal(dependency[0].links.length,3);
+ assert.equal(book.hydraArrangement(three,[]).source,-1);
+ assert.equal(book.hydraArrangement(three,[{indices:new Set([0,1,2])}]).source,-1);
+ // The independent head follows the same trajectory throughout either reading.
+ for(let ms=0;ms<=2600;ms+=25){
+  assert.deepEqual(book.hydraPose(2,ms,true),book.hydraPose(2,ms,false));
+  for(const [i,hinge] of [117,92].entries()){
+   const p=book.hydraPose(i,ms,true),[x,y]=book.hydraSpine(i,hinge);
+   assert.ok(Math.abs(p.dx+(x-hinge-p.dx)*p.crossing-p.x)<1e-6);
+   assert.ok(Math.abs(p.dy+(y-p.dy)*p.crossing-p.y)<1e-6);
+  }
+ }
+ claims[0].text='Changed';
+ assert.equal(book.hydraMembers(group,claims),null);
+ console.log('Recorded lineage, shared dependence and stale explanation groups passed.');
+}

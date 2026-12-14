@@ -419,3 +419,83 @@ class PassageIndex:
         if result['bridges']:
             result['warnings'] = [w for w in result['warnings'] if not w.startswith(('No candidate passed','No readable source passage','The available passages did not support'))]
         return result
+
+
+def retrieve_from_leaf(index, seed, question, encoder, progress=lambda message:None, aliases=()):
+    """Selected-leaf retrieval over this existing index, independent of map edges.
+
+    All eligible text receives lexical scoring. A source-balanced semantic sample
+    is disclosed, and the strongest exact seed passage anchors each candidate.
+    Retrieval thresholds select material for inspection, never establish support.
+    """
+    eligible=[r for r in index.records if index.eligible(r)]
+    anchors=[r for r in eligible if seed in index.docs[r['key']]['reports']]
+    candidates=[r for r in eligible if seed not in index.docs[r['key']]['reports']]
+    if not anchors or not candidates:
+        return [],dict(eligible=len(eligible),seed_passages=len(anchors),semantic_passages=0,reason='No eligible captured passages on both sides.')
+    from hypothesis import concept_terms, propositions
+    terms={r['id']:concept_terms(r['excerpt'],aliases) for r in eligible}
+    frequency=Counter(t for r in eligible for t in terms[r['id']])
+    weights={t:math.log(1+len(eligible)/n) for t,n in frequency.items()}
+    query=concept_terms(question,aliases)
+    def weighted(ts):return sum(weights.get(t,1) for t in ts)
+    def lexical(a,b):
+        x,y=terms[a['id']],terms[b['id']]
+        return weighted(x&y)/max(1,math.sqrt(weighted(x)*weighted(y)))
+    # Select source-balanced seed windows; a long early PDF cannot take all slots.
+    def balanced(records,priority,limit):
+        groups=defaultdict(list)
+        for r in records:groups[r['key']].append(r)
+        groups=[sorted(rows,key=lambda r:(-priority(r),r['id'])) for rows in groups.values()]
+        selected=[]
+        for offset in range(max(map(len,groups),default=0)):
+            for rows in groups:
+                if offset<len(rows):selected.append(rows[offset])
+                if len(selected)>=limit:return selected
+        return selected
+    anchors=balanced(anchors,lambda r:weighted(terms[r['id']]&query),24)
+    lex={r['id']:max(lexical(a,r) for a in anchors) for r in candidates}
+    selected=balanced(candidates,lambda r:lex[r['id']],SEMANTIC_LIMIT-len(anchors)-1)
+    texts=list(dict.fromkeys([question]+[r['excerpt'] for r in anchors+selected]))
+    progress(f'Hunting through {len(candidates)} candidate passages; comparing {len(selected)} semantically on this computer')
+    vectors=encoder(texts);lookup={t:np.asarray(vectors[i]) for i,t in enumerate(texts)}
+    progress('Semantic comparison complete; checking passage context and duplicate evidence')
+    matrix=np.array([lookup[a['excerpt']] for a in anchors]);q=lookup[question]
+    matches=[];excluded=Counter();document_copies={}
+    for r in selected:
+        similarities=matrix@lookup[r['excerpt']]
+        # Lexical and contextual scores jointly choose the anchor, not the title.
+        pairs=[(.75*float(similarities[i])+.25*lexical(a,r),i) for i,a in enumerate(anchors)]
+        _,pos=max(pairs);a=anchors[pos];semantic=float(similarities[pos]);overlap=lexical(a,r)
+        query_match=float(q@lookup[r['excerpt']]);common=terms[a['id']]&terms[r['id']]
+        if normalized(a['excerpt'])==normalized(r['excerpt']) or copied_passages(a['excerpt'],r['excerpt']):
+            excluded['copied_passage']+=1;continue
+        pair=(a['key'],r['key'])
+        if pair not in document_copies:
+            document_copies[pair]=copied_passages(index.docs[a['key']]['doc'].text,index.docs[r['key']]['doc'].text)
+        if document_copies[pair]:
+            excluded['copied_document']+=1;continue
+        pa,pb=propositions(a['excerpt'],aliases),propositions(r['excerpt'],aliases)
+        mechanisms=sorted({p['relation'] for p in pa}&{p['relation'] for p in pb})
+        # A shared verb such as "increases" is not a shared mechanism. At lower
+        # contextual similarity require concepts in matching relation roles;
+        # scattered polysemous words elsewhere in the paragraph are inadequate.
+        role_context=max((len(set(x['subject_terms'])&set(y['subject_terms']))+
+                          len(set(x['object_terms'])&set(y['object_terms']))
+                          for x in pa for y in pb if x['relation']==y['relation']),default=0)
+        if semantic<.75 and (semantic<.68 or role_context<2):
+            excluded['ambiguous_context']+=1;continue
+        # Distant vocabulary requires a parsed mechanism AND some conceptual
+        # anchor. No arbitrary distant match is manufactured to fill a quota.
+        if semantic<.57 or query_match<.35 or (len(common)<2 and not (mechanisms and common and semantic>=.68)):
+            excluded['weak_retrieval_context']+=1;continue
+        if overlap<.08 and not (mechanisms and semantic>=.68):
+            excluded['weak_mechanism_context']+=1;continue
+        score=.60*semantic+.25*overlap+.15*max(0,query_match)
+        matches.append(dict(anchor=a,target=r,score=score,semantic=semantic,lexical=overlap,
+                            question_similarity=query_match,mechanisms=mechanisms,role_context=role_context,common=sorted(common)))
+    return sorted(matches,key=lambda m:(-m['score'],m['target']['id'])),dict(
+        eligible=len(eligible),seed_passages=len(anchors),candidate_passages=len(candidates),
+        semantic_passages=len(selected),semantic_limit=SEMANTIC_LIMIT,lexical_passages=len(candidates),
+        semantic_omitted=len(candidates)-len(selected),excluded=dict(excluded),
+        note='Retrieval relevance is not evidentiary support; semantic coverage can be sampled.')

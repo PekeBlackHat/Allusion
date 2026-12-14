@@ -45,6 +45,57 @@ class InvestigationTests(unittest.TestCase):
         self.mutate('attach',claim_id=cid,passage_id=passage['id'],**kwargs)
         return self.state['claims'][-1]['evidence'][-1]
 
+    def test_only_explicit_revision_carries_reason_and_selected_evidence(self):
+        cid=self.claim()
+        e=self.attach(cid,stance='challenges',note='Original assessment')
+        self.mutate('edit_claim',claim_id=cid,text='Corrected earlier text',relation='description')
+        self.assertNotIn('revisions',self.state['claims'][0])
+        self.mutate('review',claim_id=cid,verdict='challenged',note='Keep this review')
+        for reason,ids in [(' ',[]),('Why',['unknown']),('Why',[e['id'],e['id']])]:
+            with self.assertRaises(ValueError):
+                self.mutate('revise_claim',claim_id=cid,text='Revised',reason=reason,evidence_ids=ids)
+        self.mutate('revise_claim',claim_id=cid,text='Revised',reason='New reading',evidence_ids=[e['id']])
+        self.mutate('revise_claim',claim_id=cid,text='Again',reason='Another reading')
+        c=self.store.get_state('alice',self.folder)['claims'][0]
+        self.assertTrue(c['review']['stale'])
+        first,second=c['revisions']
+        self.assertEqual((first['previous'],first['revised'],first['reason']),('Corrected earlier text','Revised','New reading'))
+        self.assertEqual(first['evidence'][0]['record'],e['record'])
+        self.assertEqual(second['previous'],first['revised'])
+        self.assertEqual(second['evidence'],[])
+
+    def test_explanations_require_distinct_active_claims(self):
+        a,b=self.claim(),self.claim()
+        for ids in [[a],[a,a],[a,b]]:
+            with self.assertRaises(ValueError):
+                self.mutate('explanations',observation='Shared observation',claims=ids)
+        self.mutate('edit_claim',claim_id=b,text='Alternative',relation='description')
+        self.mutate('explanations',observation='Shared observation',claims=[a,b])
+        self.mutate('archive',claim_id=b,archived=True)
+        with self.assertRaises(ValueError):
+            self.mutate('explanations',observation='Shared observation',claims=[a,b])
+        self.assertEqual(self.state['explanations'][0]['wording'][1],'Alternative')
+
+    def test_third_face_is_an_annotation_not_a_review(self):
+        cid=self.claim()
+        e=self.attach(cid,stance='challenges',note='Original assessment')
+        self.mutate('review',claim_id=cid,verdict='challenged',note='Existing review')
+        review=self.state['claims'][0]['review']
+        revision=self.state['revision']
+        args=dict(claim_id=cid,evidence_id=e['id'])
+        with self.assertRaises(ValueError):self.mutate('reasoning_note',**args,rationale='  ')
+        with self.assertRaises(ValueError):self.mutate('reasoning_note',claim_id=cid,evidence_id='other',questions='Why?')
+        self.mutate('reasoning_note',**args,rationale='A note',questions='What is missing?',
+                    assumptions='A',limitations='B',verdict='supported',excerpt='invented')
+        current=self.store.get_state('alice',self.folder)['claims'][0]
+        self.assertEqual(current['review'],review)
+        note=current['evidence'][0].pop('reasoning')
+        self.assertEqual(current['evidence'][0],e)
+        self.assertEqual(note['questions'],'What is missing?')
+        self.assertEqual(note['claim_text'],current['text'])
+        with self.assertRaises(RuntimeError):
+            self.store.mutate('alice',self.folder,revision,'reasoning_note',args,self.contexts)
+
     def test_generalized_retrieval_and_exact_pdf_locations(self):
         for query,title in [('hydrus','A medieval witness'),('yeast fermentation','Fermentation experiment'),('hydraulic resistance','Channel flow experiment')]:
             result=retrieve(self.contexts,query,{'aliases':[]})

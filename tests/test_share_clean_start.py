@@ -13,7 +13,7 @@ from build_package import package_bytes
 
 
 class CleanShareTests(unittest.TestCase):
-    def test_extracted_bundle_has_empty_library_folders_and_news(self):
+    def test_extracted_bundle_has_empty_library_and_folders(self):
         with tempfile.TemporaryDirectory(prefix="allusion-clean-share-") as directory:
             with ZipFile(BytesIO(package_bytes())) as archive:
                 for name in archive.namelist():
@@ -38,7 +38,7 @@ thread = threading.Thread(target=httpd.serve_forever, daemon=True)
 thread.start()
 result = {}
 try:
-    for path in ('/api/reports', '/api/folders', '/api/news/topics'):
+    for path in ('/api/reports', '/api/folders'):
         conn = http.client.HTTPConnection('127.0.0.1', httpd.server_port, timeout=5)
         conn.request('GET', path)
         response = conn.getresponse()
@@ -55,7 +55,7 @@ finally:
                                  capture_output=True, text=True, timeout=60)
             self.assertEqual(run.returncode, 0, run.stderr)
             state = json.loads(run.stdout)
-            self.assertEqual(state, {"/api/reports": [], "/api/folders": [], "/api/news/topics": []})
+            self.assertEqual(state, {"/api/reports": [], "/api/folders": []})
 
 
 if __name__ == "__main__":

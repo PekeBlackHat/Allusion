@@ -1,9 +1,5 @@
 # Allusion
 
-**News mode:** [Dispatches](NEWS.md) adds niche-news discovery, date windows,
-saved topics, grouped coverage, and inspectable evidence checks. See the guide
-for the precise meaning and limitations of its evidence badge.
-
 **Allusion** is a research scout for discovering emerging ideas, hidden patterns, and underexplored opportunities across the public web.
 
 Instead of answering questions directly, Allusion explores a topic, gathers public sources, detects recurring signals, and builds a structured research map that helps users investigate a field more efficiently.
@@ -439,3 +435,12 @@ The home page maps a folder of saved reports, comparing their source evidence an
 
 
 Research folders: in **Your tree & library**, select related saved reports and create a folder or move them into one. **Open folder map** pools their evidence into a separate Serendipity map (up to 30 reports). Folder maps can be cleared, rebuilt, and downloaded as HTML/JSON. Removing a folder keeps its reports. See [SERENDIPITY.md](SERENDIPITY.md#research-folders).
+
+### Upgrading older libraries
+
+Stop the previous server before starting the new version. The first startup
+archives saved Dispatches topics, seen URLs and news editions under
+`.allusion/retired/dispatches-v1/` in the configured Allusion data directory.
+The archive is local and private. It is excluded from packages and has no
+viewer, subscription or refresh service. Existing shared research audit
+records and historical Graft snapshots retain their provenance.

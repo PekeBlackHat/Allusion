@@ -23,13 +23,12 @@ from access_control import AccessStore
 from app_paths import ARCHIVE
 from historical_sources import SOURCE_FOCI
 from research_trails import branch_memory, validate_passage, passage_question, ResearchMemory
-from news import NewsOptions
-from news_store import NewsStore
 from search_intent import SearchIntent
 from serendipity import discover as discover_serendipity, markdown as serendipity_markdown
 from research_folders import FolderStore
+from concordance import GraftStore, capture_scope, compare as compare_graft, relationship_graph, illuminate, hunt as hunt_graft, HUNT_VERSION
 from investigation import InvestigationStore, decorate as investigation_view, retrieve as retrieve_evidence, find_claim, dossier, string as investigation_string
-from adaptive_research import AdaptiveStore, plan as adaptive_plan, options as adaptive_options, public_run, execute as execute_adaptive, report_for
+from adaptive_research import AdaptiveStore, plan as adaptive_plan, continue_plan, refine_plan, validate_refinement, options as adaptive_options, public_run, execute as execute_adaptive, report_for, report_display
 from source_intake import validate as validate_source, make_report as supplied_report, lookup as lookup_citation
 
 ROOT = Path(__file__).resolve().parent
@@ -51,6 +50,60 @@ def adaptive_store():
     return AdaptiveStore(ARCHIVE/'.research-folders.sqlite3')
 
 
+def graft_store():
+    return GraftStore(ARCHIVE/'.research-folders.sqlite3')
+
+
+def graft_scope(folder_owner, ids, owner=None, access=None):
+    return capture_scope(folder_store(), folder_owner, ids, read_snapshot,
+        lambda fid: investigation_store().get_state(folder_owner, fid)['profile'],
+        lambda rid: not access or (access.active(owner) and access.owns_report(rid, owner)))
+
+
+def run_graft(job_id, value, contexts, folder_owner, owner=None, access=None):
+    store = graft_store()
+    try:
+        def progress(message):
+            if access and not access.active(owner):
+                raise PermissionError('Shared access is no longer active.')
+            with LOCK: JOBS[job_id].update(message=message)
+        mapping = compare_graft(value, contexts, progress=progress)
+        current, _ = graft_scope(folder_owner, [f['id'] for f in value['scope']['folders']], owner, access)
+        if current['version'] != value['scope']['version']:
+            raise RuntimeError('The selected evidence changed during comparison. Prepare a new graft.')
+        value.update(status='complete', map=mapping, error='')
+        store.save(folder_owner, value, ['running'])
+        with LOCK: JOBS[job_id].update(status='complete', message='Captured evidence compared', graft_id=value['id'])
+    except Exception as exc:
+        logging.exception('Graft comparison stopped')
+        message = str(exc) if isinstance(exc, (RuntimeError, PermissionError, FileNotFoundError)) else 'Comparison stopped; the saved scope can be retried.'
+        value.update(status='failed', error=message)
+        store.save(folder_owner, value, ['running'])
+        with LOCK: JOBS[job_id].update(status='failed', message=message)
+    finally:
+        BUSY.release()
+
+
+def run_hunt(job_id,value,request,contexts,folder_owner,owner=None,access=None):
+    store=graft_store()
+    try:
+        def progress(message):
+            if access and not access.active(owner):raise PermissionError('Shared access is no longer active.')
+            with LOCK:JOBS[job_id].update(message=message)
+        result=hunt_graft(value,contexts,request,progress=progress)
+        progress('Checking captured source versions')
+        current,_=graft_scope(folder_owner,[f['id'] for f in value['scope']['folders']],owner,access)
+        if current['version']!=request['scope_version']:raise RuntimeError('Sources changed during the hunt. Prepare a current graft; this attempt remains recorded.')
+        request.update(status='complete',result=result);store.save_hunt(folder_owner,request)
+        with LOCK:JOBS[job_id].update(status='complete',message='Captured passages ready for review',hunt_id=request['id'])
+    except Exception as exc:
+        logging.exception('Hunt stopped')
+        message=str(exc) if isinstance(exc,(RuntimeError,PermissionError,FileNotFoundError)) else 'Hunt stopped; the attempt is retained and can be rerun explicitly.'
+        request.update(status='failed',error=message);store.save_hunt(folder_owner,request)
+        with LOCK:JOBS[job_id].update(status='failed',message=message)
+    finally:BUSY.release()
+
+
 def run_adaptive(folder_id,folder_owner,value,contexts,owner=None,access=None):
     agent=None;store=adaptive_store()
     try:
@@ -70,7 +123,7 @@ def run_adaptive(folder_id,folder_owner,value,contexts,owner=None,access=None):
         logging.exception('Adaptive investigation stopped; checkpoints retained')
     finally:
         try:
-            if value['captures'] or value.get('report_id'):
+            if value['captures'] or value.get('report_id') or value.get('research_memory'):
                 # One stable report per run. Resume updates it, rather than filling
                 # the project with one report per network request.
                 report=report_for(value);rid='adaptive-'+value['id'];target=ARCHIVE/rid;target.mkdir(parents=True,exist_ok=True)
@@ -172,13 +225,25 @@ def run_folder_map(job_id,folder_id,problem,folder_owner,owner=None,access=None)
     finally: BUSY.release()
 
 
-def read_report(report_id: str) -> AllusionReport:
+def report_json(report_id: str):
     if not re.fullmatch(r"[a-zA-Z0-9-]{1,120}", report_id):
         raise FileNotFoundError("Unknown report")
-    return AllusionReport.model_validate_json((ARCHIVE / report_id / "data.json").read_text(encoding="utf-8"))
+    return (ARCHIVE / report_id / "data.json").read_text(encoding="utf-8")
 
 
-def run_research(job_id: str, topic: str, limit: int, social: bool, owner=None, access=None, source_focus="all", memory=None, previous_sources=None, news_request=None, search_intent=None, folder_id=None, refresh_map=True, investigation=None) -> None:
+def read_snapshot(report_id: str):
+    raw = report_json(report_id)
+    report = AllusionReport.model_validate_json(raw)
+    # Preserve existing scope and source fingerprints across schema retirement.
+    # Old fields participate only in hashing, never in retrieval or display.
+    return report, json.loads(raw) if '"news_options":' in raw else None
+
+
+def read_report(report_id: str) -> AllusionReport:
+    return AllusionReport.model_validate_json(report_json(report_id))
+
+
+def run_research(job_id: str, topic: str, limit: int, social: bool, owner=None, access=None, source_focus="all", memory=None, previous_sources=None, search_intent=None, folder_id=None, refresh_map=True, investigation=None) -> None:
     agent = None
     try:
         def progress(message: str, completed: int, total: int) -> None:
@@ -193,11 +258,7 @@ def run_research(job_id: str, topic: str, limit: int, social: bool, owner=None, 
             options['search_intent'] = search_intent
         if memory is not None:
             options.update(research_memory=memory, previous_sources=previous_sources)
-        if news_request:
-            options.update(mode='news', news_options=news_request['options'], previous_news_urls=news_request.get('seen', []))
         report = agent.explore(topic, max_results=limit, progress=progress, **options)
-        if news_request:
-            report.news_watch_id = news_request.get('watch_id', '')
         progress("Saving research", len(report.sources), len(report.sources))
         saved = save_report(report, topic)
         if access:
@@ -284,6 +345,116 @@ def run_serendipity(job_id, report_id, problem, owner=None, access=None):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def checked_graft(self, gid):
+        value = graft_store().get_graft(self.folder_owner, gid)
+        if self.access and any(not self.access.owns_report(rid, self.owner) for rid in value['scope']['reports']):
+            raise FileNotFoundError('Comparison evidence is no longer available to this account.')
+        try:
+            scope, _ = graft_scope(self.folder_owner, [f['id'] for f in value['scope']['folders']], self.owner, self.access)
+            value['stale'] = scope['version'] != value['scope']['version']
+            value['current_names'] = {f['id']:f['name'] for f in scope['folders']}
+        except (OSError, ValueError):
+            value['stale'] = True
+        value['kept_hunt_branches']=graft_store().kept_hunt_branches(self.folder_owner,gid)
+        value['hunts']=[{k:h[k] for k in ('id','seed','focus','adventure','created','status','scope_version')} for h in graft_store().hunts(self.folder_owner,gid)]
+        value['graph'] = relationship_graph(value)
+        return value
+
+    def graft_request(self, data):
+        action = data.get('action')
+        if action == 'source_trails':
+            from scholarly_acquisition import citation_trails
+            folder = self.checked_folder(data.get('folder_id'))
+            rid = data.get('report_id')
+            if (not isinstance(rid, str) or not rid.startswith('adaptive-')
+                    or rid not in folder['report_ids']):
+                raise ValueError('Select a saved investigation in this folder.')
+            if data.get('graft_id'):
+                graft = self.checked_graft(data['graft_id'])
+                if graft['stale'] or rid not in graft['scope']['reports']:
+                    raise ValueError('Select a current Graft before opening its sources.')
+            run = adaptive_store().get_run(self.folder_owner, folder['id'], rid.removeprefix('adaptive-'))
+            if not run or run.get('report_id') != rid:
+                raise ValueError('This report has no matching citation record in its current folder.')
+            self.json(200, dict(report_id=rid, **citation_trails(run)))
+            return
+        if action == 'hunt_readiness':
+            graft = graft_store().get_graft(self.folder_owner, data.get('graft_id'))
+            scope, contexts = graft_scope(self.folder_owner, [f['id'] for f in graft['scope']['folders']], self.owner, self.access)
+            if scope['version'] != graft['scope']['version']:
+                raise RuntimeError('The folder contents changed. Choose the folders again.')
+            from concordance import hunt_readiness
+            self.json(200, dict(scope_version=scope['version'], leaves=hunt_readiness(contexts, scope['folders'])))
+            return
+        if action == 'prepare':
+            scope, _ = graft_scope(self.folder_owner, data.get('folder_ids'), self.owner, self.access)
+            value = graft_store().create(self.folder_owner, scope, data.get('focus', ''), data.get('parent_id', ''))
+            self.json(200, value)
+            return
+        value = self.checked_graft(data.get('graft_id'))
+        if action in ('hunt','get_hunt','review_hunt','hunt_encounter'):
+            store=graft_store()
+            if action=='hunt_encounter':
+                self.json(200,store.encounter(self.folder_owner,value['id'],data.get('hunt_id'),
+                                              data.get('candidate_ids'),data.get('event')))
+                return
+            if action=='get_hunt':
+                self.json(200,store.hunt(self.folder_owner,value['id'],data.get('hunt_id')));return
+            if action=='review_hunt':
+                if value['stale']:raise RuntimeError('This graft is historical. Refine its scope before recording a new decision.')
+                self.json(200,store.review_hunt(self.folder_owner,value['id'],data.get('hunt_id'),data.get('candidate_id'),data.get('decision')));return
+            if data.get('approved') is not True:raise ValueError('Explicitly approve hunting through this selected captured corpus.')
+            if value['stale']:raise RuntimeError('This graft is historical. Refine its scope before a new hunt.')
+            seed=data.get('seed');focus=data.get('focus','');adventure=data.get('adventure','balanced')
+            if not isinstance(seed,str) or seed not in value['scope']['reports']:raise ValueError('Choose an investigation in this graft.')
+            if not isinstance(focus,str) or len(focus)>2000 or adventure not in ('nearby','balanced','adventurous'):raise ValueError('Invalid hunt question or discovery balance.')
+            if not data.get('rerun'):
+                cached=next((h for h in store.hunts(self.folder_owner,value['id']) if h['status']=='complete' and h['seed']==seed and h['focus']==focus.strip() and h['adventure']==adventure and h['scope_version']==value['scope']['version'] and h['algorithm_version']==HUNT_VERSION),None)
+                if cached:self.json(200,dict(hunt_id=cached['id'],cached=True));return
+            scope,contexts=graft_scope(self.folder_owner,[f['id'] for f in value['scope']['folders']],self.owner,self.access)
+            if scope['version']!=value['scope']['version']:raise RuntimeError('The corpus changed. Prepare a current graft.')
+            if not BUSY.acquire(False):raise RuntimeError('Wait for the current exploration to finish.')
+            try:
+                request=store.create_hunt(self.folder_owner,value,seed,focus,adventure);job_id=uuid.uuid4().hex
+                with LOCK:
+                    while len(JOBS)>=20:JOBS.pop(next(iter(JOBS)))
+                    JOBS[job_id]=dict(status='running',message='Preparing the Panther’s Hunt',owner=self.owner,hunt_id=request['id'])
+                threading.Thread(target=run_hunt,args=(job_id,value,request,contexts,self.folder_owner,self.owner,self.access),daemon=True).start()
+            except Exception:
+                if 'request' in locals():
+                    request.update(status='failed',error='The local worker could not start. Retry explicitly.')
+                    store.save_hunt(self.folder_owner,request)
+                BUSY.release();raise
+            self.json(202,dict(job_id=job_id,hunt_id=request['id']));return
+        if action == 'illuminate':
+            self.json(200, {**illuminate(value['graph'], data.get('seed')), 'stale':value['stale'],
+                            'scope_version':value['scope']['version']})
+            return
+        if action != 'run' or data.get('approved') is not True:
+            raise ValueError('Explicitly approve comparing the selected captured evidence.')
+        if value['stale']:
+            raise RuntimeError('The evidence scope has changed. Prepare a new graft; this saved comparison is retained.')
+        if value['status'] not in ('draft', 'failed', 'interrupted'):
+            raise RuntimeError('This comparison is already running or complete. Refine it to save another version.')
+        scope, contexts = graft_scope(self.folder_owner, [f['id'] for f in value['scope']['folders']], self.owner, self.access)
+        if scope['version'] != value['scope']['version']:
+            raise RuntimeError('The selected sources changed. Prepare a new graft.')
+        if not BUSY.acquire(False):
+            raise RuntimeError('Wait for the current exploration to finish.')
+        previous = value['status']
+        try:
+            value.update(status='running', error='')
+            graft_store().save(self.folder_owner, value, [previous])
+            job_id = uuid.uuid4().hex
+            with LOCK:
+                while len(JOBS) >= 20: JOBS.pop(next(iter(JOBS)))
+                JOBS[job_id] = dict(status='running', message='Comparing captured evidence', owner=self.owner, graft_id=value['id'])
+            threading.Thread(target=run_graft, args=(job_id, value, contexts, self.folder_owner, self.owner, self.access), daemon=True).start()
+        except Exception:
+            BUSY.release()
+            raise
+        self.json(202, dict(job_id=job_id))
+
     def source_request(self, data):
         if self.path == '/api/source-lookup':
             citation = data.get('citation')
@@ -392,9 +563,29 @@ class Handler(BaseHTTPRequestHandler):
                         dict(state['profile'],question=question),contexts)
             value=adaptive_plan(state,contexts,settings)
             store.create_run(self.folder_owner,folder['id'],value)
+        elif action=='refine':
+            parent_id=data.get('parent_report_id')
+            if not isinstance(parent_id,str) or parent_id not in folder['report_ids']:
+                raise ValueError('Choose a parent investigation in this project.')
+            previous=store.get_run(self.folder_owner,folder['id'],parent_id.removeprefix('adaptive-')) if parent_id.startswith('adaptive-') else None
+            settings_data=dict(data)
+            if 'source_focus' not in settings_data:
+                parent=next(c['report'] for c in contexts if c['id']==parent_id)
+                settings_data['source_focus']=parent.source_focus
+            value=refine_plan(investigation_store().get_state(self.folder_owner,folder['id']),contexts,
+                              adaptive_options(settings_data),parent_id,data.get('direction'),data.get('question'),data.get('mode'),previous)
+            store.create_run(self.folder_owner,folder['id'],value)
+        elif action=='continue':
+            previous=store.get_run(self.folder_owner,folder['id'])
+            if not previous or previous['id']!=data.get('run_id'):raise RuntimeError('This run changed. Refresh before continuing.')
+            state=investigation_store().get_state(self.folder_owner,folder['id'])
+            value=continue_plan(state,contexts,adaptive_options(data),previous)
+            store.create_run(self.folder_owner,folder['id'],value)
         elif action in ('cancel','decision'):
             value=store.command(self.folder_owner,folder['id'],data.get('run_id'),data)
         elif action in ('start','recheck_acquisition'):
+            candidate=store.get_run(self.folder_owner,folder['id'],data.get('run_id'))
+            if candidate:validate_refinement(candidate,investigation_store().get_state(self.folder_owner,folder['id']),contexts)
             if len(folder['report_ids'])>=30:
                 previous=store.get_run(self.folder_owner,folder['id'],data.get('run_id'))
                 if not previous or previous.get('report_id') not in folder['report_ids']:raise ValueError('This project is full. Move a report before starting another investigation.')
@@ -419,6 +610,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def change_folders(self,data):
         store=folder_store();action=data.get('action');ids=data.get('report_ids',[])
+        receipt=None
+        if action=='undo_move':
+            previous=data.get('receipt')
+            if not isinstance(previous,dict) or not isinstance(previous.get('before'),dict): raise ValueError('Choose a recent move to undo.')
+            ids=list(previous['before'])
         if not isinstance(action,str): raise ValueError('Choose a folder action.')
         if not isinstance(ids,list) or len(ids)>200 or any(not isinstance(i,str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,120}',i) for i in ids):
             raise ValueError('Choose up to 200 saved reports.')
@@ -431,13 +627,15 @@ class Handler(BaseHTTPRequestHandler):
         elif action=='move':
             if not ids: raise ValueError('Select at least one saved report.')
             if key is not None: self.checked_folder(key)
-            store.move(self.folder_owner,ids,key)
+            receipt=store.move(self.folder_owner,ids,key)
+        elif action=='undo_move':
+            store.restore_move(self.folder_owner,previous)
         elif action in {'rename','remove'}:
             self.checked_folder(key)
             if action=='rename': store.rename(self.folder_owner,key,data.get('name'))
             else: store.remove(self.folder_owner,key)
         else: raise ValueError('Choose create, rename, move or remove.')
-        self.json(200,{'folder_id':key,'folders':store.list(self.folder_owner)})
+        self.json(200,{'folder_id':key,'folders':store.list(self.folder_owner),'move_receipt':receipt})
 
     def folder_map_request(self,data):
         if data.get('report_id') is not None: raise ValueError('Choose either a report or a folder.')
@@ -554,6 +752,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/") and path != "/api/health" and not self.authorized():
             return
+        if path.rstrip('/').lower() in {'/dispatches','/news'}:
+            self.send_response(302)
+            self.send_header('Location', '/#projects')
+            self.end_headers()
+            return
         if path in {"/", "/Allusion.html"}:
             self.send(200, HTML.read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/health":
@@ -562,14 +765,24 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/models':
             from nli_local import status
             self.json(200,status())
-        elif path == '/api/news/topics':
-            self.json(200, NewsStore().list(self.owner))
         elif path == '/api/folders':
             self.json(200,folder_store().list(self.folder_owner))
+        elif path == '/api/grafts':
+            values = graft_store().list_grafts(self.folder_owner)
+            if self.access:
+                values = [v for v in values if all(self.access.owns_report(rid, self.owner)
+                    for rid in graft_store().get_graft(self.folder_owner, v['id'])['scope']['reports'])]
+            self.json(200, values)
+        elif path.startswith('/api/grafts/'):
+            try: self.json(200, self.checked_graft(path.removeprefix('/api/grafts/')))
+            except (OSError, ValueError): self.json(404, {'error':'Comparison or evidence is unavailable.'})
         elif path.startswith('/api/adaptive/'):
             try:
                 folder=self.checked_folder(path.removeprefix('/api/adaptive/'))
-                self.json(200,public_run(adaptive_store().get_run(self.folder_owner,folder['id'])))
+                run_id=parse_qs(urlparse(self.path).query).get('run_id',[None])[0]
+                value=adaptive_store().get_run(self.folder_owner,folder['id'],run_id)
+                if run_id and value is None:raise ValueError('Run not found in this project.')
+                self.json(200,public_run(value))
             except (OSError,ValueError):self.json(404,{'error':'Project not found.'})
         elif path.startswith('/api/investigations/'):
             try:
@@ -604,6 +817,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, package_bytes(), "application/zip")
         elif path == "/api/reports":
             reports = []
+            titles=folder_store().report_titles(self.folder_owner)
             for folder in sorted(ARCHIVE.glob("*"), reverse=True):
                 if not folder.is_dir():
                     continue
@@ -616,10 +830,12 @@ class Handler(BaseHTTPRequestHandler):
                                     "root_report_id": report.research_memory.root_report_id or folder.name,
                                     "parent_report_id": report.research_memory.parent_report_id,
                                     "depth": report.research_memory.depth})
-                    reports[-1]['mode']=report.mode
                     reports[-1]['has_serendipity']=report.serendipity is not None
                     supplied=report.sources[0] if len(report.sources)==1 and report.sources[0].supplied_source else None
                     reports[-1]['item_kind']='source' if supplied else 'question'
+                    reports[-1]['source_titles']=[s.title[:500] for s in report.sources]
+                    if folder.name.startswith('adaptive-') and not supplied:
+                        reports[-1].update(report_display(report))
                     if supplied:
                         reports[-1]['title']=supplied.supplied_source.get('title') or supplied.title
                         extraction=supplied.extraction or {}
@@ -628,13 +844,19 @@ class Handler(BaseHTTPRequestHandler):
                                                 else 'Captured page text · original coverage unknown')
                 except (OSError, ValueError):
                     continue
+            for item in reports:
+                item['display_title']=titles.get(item['id'],'')
+                if item['display_title']:item['title']=item['display_title']
             self.json(200, reports)
         elif path.startswith("/api/reports/"):
             if self.access and not self.access.owns_report(path.removeprefix("/api/reports/"), self.owner):
                 self.json(404, {"error": "Report not found."})
                 return
             try:
-                self.json(200, read_report(path.removeprefix("/api/reports/")).model_dump())
+                report_id=path.removeprefix('/api/reports/')
+                value=read_report(report_id).model_dump()
+                value['display_title']=folder_store().report_titles(self.folder_owner).get(report_id,'')
+                self.json(200,value)
             except (OSError, ValueError):
                 self.json(404, {"error": "This report could not be opened."})
         elif path.startswith("/api/jobs/"):
@@ -682,7 +904,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.authorized():
             return
-        if self.path not in {"/api/research", '/api/news/topics', '/api/news/visit', '/api/serendipity','/api/folders','/api/sources','/api/source-lookup','/api/investigations','/api/adaptive'}:
+        if self.path not in {"/api/research", '/api/serendipity','/api/folders','/api/sources','/api/source-lookup','/api/investigations','/api/adaptive','/api/report-title','/api/grafts'}:
             self.json(404, {"error": "Not found"})
             return
         try:
@@ -693,10 +915,26 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("Expected a research request.")
+            if self.path=='/api/report-title':
+                report_id=data.get('report_id')
+                if not isinstance(report_id,str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,120}',report_id):
+                    raise ValueError('Choose a saved investigation.')
+                if self.access and not self.access.owns_report(report_id,self.owner):
+                    self.json(404,{'error':'Report not found.'});return
+                try:read_report(report_id)
+                except (OSError,ValueError):
+                    self.json(404,{'error':'Report not found.'});return
+                title=folder_store().rename_report(self.folder_owner,report_id,data.get('title'))
+                self.json(200,{'report_id':report_id,'display_title':title});return
             if self.path == '/api/adaptive':
                 try:self.adaptive_request(data)
                 except FileNotFoundError:self.json(404,{'error':'Project or run not found.'})
                 except RuntimeError as exc:self.json(409,{'error':str(exc)})
+                return
+            if self.path == '/api/grafts':
+                try: self.graft_request(data)
+                except FileNotFoundError: self.json(404, {'error':'Selected research is unavailable.'})
+                except RuntimeError as exc: self.json(409, {'error':str(exc)})
                 return
             if self.path == '/api/investigations':
                 try: self.investigation_request(data)
@@ -733,8 +971,6 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('Choose an available saved report.')
                 if action=='build':
                     raise ValueError('Choose a research folder for Serendipity mapping. Add this report to a folder first.')
-                if report.mode=='news':
-                    raise ValueError('Choose a Research report for cross-disciplinary mapping.')
                 if not BUSY.acquire(blocking=False):
                     self.json(409, {'error':'An exploration is already running. Try again when it finishes.'})
                     return
@@ -745,51 +981,10 @@ class Handler(BaseHTTPRequestHandler):
                     finally:
                         BUSY.release()
                     return
-            if self.path == '/api/news/topics':
-                store = NewsStore()
-                if data.get('action') == 'remove':
-                    if not isinstance(data.get('id'), str):
-                        raise ValueError('Choose a saved topic.')
-                    store.remove(self.owner, data['id'])
-                    self.json(200, {'removed':True})
-                else:
-                    key = store.save(self.owner,data.get('topic'),data.get('options'))
-                    self.json(200, {'id':key})
-                return
-            if self.path == '/api/news/visit':
-                report_id = data.get('report_id')
-                if not isinstance(report_id,str) or (self.access and not self.access.owns_report(report_id,self.owner)):
-                    raise ValueError('Report is unavailable.')
-                try:
-                    report = read_report(report_id)
-                except (OSError,ValueError):
-                    raise ValueError('Report is unavailable.')
-                if report.mode != 'news' or not report.news_watch_id:
-                    raise ValueError('This report is not attached to a saved news topic.')
-                NewsStore().visit(self.owner,report.news_watch_id,[u for s in report.stories for u in s.urls])
-                self.json(200, {'visited':True})
-                return
+            if data.get('mode', 'research') != 'research':
+                raise ValueError('Unsupported research mode.')
             topic = data.get("topic")
-            mode = data.get('mode','research')
-            if not isinstance(mode,str) or mode not in {'research','news'}:
-                raise ValueError('Choose research or news.')
-            news_request = None
             search_intent = SearchIntent.model_validate(data['search_intent']).model_dump() if data.get('search_intent') is not None else None
-            if mode == 'news':
-                if data.get('parent_report_id'):
-                    raise ValueError('Start a fresh news search rather than reusing an older research snapshot.')
-                settings = NewsOptions.model_validate(data.get('news_options') or {})
-                if search_intent is not None:
-                    settings.search_intent = SearchIntent.model_validate(search_intent)
-                search_intent = None  # Saved news topics own their interpretation.
-                news_request = {'options':settings.model_dump()}
-                watch_id = data.get('news_watch_id')
-                if watch_id:
-                    if not isinstance(watch_id,str):
-                        raise ValueError('Choose a saved news topic.')
-                    saved = NewsStore().get(self.owner,watch_id)
-                    topic = saved['topic']
-                    news_request.update(options=saved['options'],seen=saved['seen'],watch_id=watch_id)
             limit = data.get("max_results", 20)
             social = data.get("include_social", False)
             source_focus = data.get("source_focus", "all")
@@ -811,7 +1006,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(folder['report_ids'])>=30:
                     raise ValueError('This folder already has 30 reports. Choose a smaller folder before adding a query and refreshing its map.')
             if 'investigation_claim_id' in data:
-                if not folder_id or news_request or data.get('parent_report_id'):
+                if not folder_id or data.get('parent_report_id'):
                     raise ValueError('Investigation searches must belong to a project and use ordinary research.')
                 state=investigation_store().get_state(self.folder_owner,folder_id)
                 claim=find_claim(state,data.get('investigation_claim_id'))
@@ -873,7 +1068,7 @@ class Handler(BaseHTTPRequestHandler):
             while len(JOBS) >= 20:
                 JOBS.pop(next(iter(JOBS)))
             JOBS[job_id] = {"status": "running", "message": "Searching public sources", "completed": 0, "total": 0, "owner": self.owner}
-        threading.Thread(target=run_research, args=(job_id, topic.strip(), limit, social, self.owner, self.access, source_focus, memory, previous_sources, news_request, search_intent, folder_id, refresh_map, investigation), daemon=True).start()
+        threading.Thread(target=run_research, args=(job_id, topic.strip(), limit, social, self.owner, self.access, source_focus, memory, previous_sources, search_intent, folder_id, refresh_map, investigation), daemon=True).start()
         self.json(202, {"job_id": job_id})
 
 
@@ -920,6 +1115,8 @@ def main() -> None:
     if args.host not in {"127.0.0.1", "localhost"} and not args.shared:
         parser.error("Non-loopback binding requires --shared")
     server = BoundedHTTPServer((args.host, args.port), Handler)
+    from retire_legacy import archive_legacy
+    archive_legacy(ARCHIVE.parent)
     if args.public_url:
         parsed = urlparse(args.public_url)
         if not args.shared or parsed.scheme != "https" or not parsed.netloc or parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.username:
@@ -933,6 +1130,7 @@ def main() -> None:
             parser.error("Run python access_control.py init first, and save the owner key privately.")
     print(f"Allusion is ready: http://127.0.0.1:{args.port}", flush=True)
     adaptive_store().recover()
+    graft_store().resume_interrupted()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

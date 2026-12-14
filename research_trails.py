@@ -39,6 +39,8 @@ class ResearchMemory(BaseModel):
     seen_urls: list[str] = Field(default_factory=list)
     passage: Evidence | None = None
     depth: int = 0
+    # Snapshot of a refinement's research context, not a claim verification.
+    lineage: dict = Field(default_factory=dict)
 
 
 # Language glue and publication/navigation boilerplate, not topic categories.
@@ -114,6 +116,7 @@ def branch_memory(parent_id, parent, interests=None, passage=None):
         steps=(old.steps + [TrailStep(report_id=parent_id, topic=parent.topic)])[-12:],
         interests=old.interests if interests is None else interests,
         seen_urls=seen[-200:], passage=passage, depth=old.depth+1,
+        lineage=dict(old.lineage),
     )
 
 

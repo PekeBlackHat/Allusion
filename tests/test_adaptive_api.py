@@ -34,6 +34,19 @@ class AdaptiveApiTests(unittest.TestCase):
         self.assertEqual(status,409)
         self.assertEqual(server.investigation_store().get_state('local',key)['profile']['question'],'Hydraulic resistance pressure loss')
 
+    def test_continuation_is_explicit_and_previous_run_remains_exportable(self):
+        key,old=self.prepare()
+        status,new=self.request('/api/adaptive',{'action':'continue','folder_id':key,'run_id':old['id'],'depth':'rapid'})
+        self.assertEqual(status,200);self.assertNotEqual(new['id'],old['id'])
+        self.assertEqual(new['status'],'planned');self.assertEqual(new['counters']['searches'],0)
+        self.assertEqual(new['continuation']['run_id'],old['id'])
+        status,previous=self.request('/api/adaptive/'+key+'?run_id='+old['id'])
+        self.assertEqual(status,200);self.assertEqual(previous['id'],old['id'])
+        self.assertNotIn('captures',previous)
+        other=self.create()
+        self.assertEqual(self.request('/api/adaptive/'+other+'?run_id='+old['id'])[0],404)
+        self.assertEqual(self.request('/api/adaptive',{'action':'continue','folder_id':key,'run_id':old['id']})[0],409)
+
     def prepare(self,headers=None):
         key=self.create(headers=headers)
         owner='shared:alice' if headers else 'local'
@@ -63,7 +76,7 @@ class AdaptiveApiTests(unittest.TestCase):
         self.httpd.access_store=Access();alice={'Authorization':'Bearer alice'};bob={'Authorization':'Bearer bob'}
         key,plan=self.prepare(alice)
         self.assertEqual(self.request('/api/adaptive/'+key,headers=bob)[0],404)
-        for action in ('plan','plan_branches','plan_hypotheses','review_hypotheses','start','recheck_acquisition','cancel','decision'):
+        for action in ('plan','refine','continue','plan_branches','plan_hypotheses','review_hypotheses','start','recheck_acquisition','cancel','decision'):
             self.assertEqual(self.request('/api/adaptive',{'action':action,'folder_id':key,'run_id':plan['id']},bob)[0],404)
         self.assertEqual(self.request('/api/adaptive',{'action':'cancel','folder_id':key,'run_id':plan['id']},{**alice,'Origin':'https://evil.example'})[0],403)
 

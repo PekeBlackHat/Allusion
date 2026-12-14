@@ -257,6 +257,18 @@ class InvestigationStore(FolderStore):
                 state['profile'] = profile(data)
                 for c in state['claims']: invalidate_review(c)
                 db.execute('UPDATE folders SET revision=revision+1 WHERE id=?',(folder_id,))
+            elif action == 'explanations':
+                observation = string(data.get('observation'), 2000, 'Observation', True)
+                ids = data.get('claims')
+                if (not isinstance(ids, list) or not 2 <= len(ids) <= 5 or
+                        not all(isinstance(i, str) for i in ids) or len(set(ids)) != len(ids)):
+                    raise ValueError('Choose two to five different claims.')
+                group = [find_claim(state, i) for i in ids]
+                if any(v['archived'] for v in group) or len({v['text'] for v in group}) != len(ids):
+                    raise ValueError('Choose distinct active explanations.')
+                state.setdefault('explanations', []).append(dict(id=uuid.uuid4().hex,
+                    observation=observation, claims=ids, wording=[v['text'] for v in group],
+                    at=now(), version=expected+1))
             elif action == 'add_claim':
                 if len(state['claims']) >= 100:
                     raise ValueError('Use up to 100 claims per project.')
@@ -266,6 +278,23 @@ class InvestigationStore(FolderStore):
                 c = find_claim(state, data.get('claim_id'))
                 if action == 'edit_claim':
                     c.update(claim_fields(data)); invalidate_review(c)
+                elif action == 'revise_claim':
+                    text = string(data.get('text'), 2000, 'Revised claim', True)
+                    reason = string(data.get('reason'), 2000, 'Reason for revision', True)
+                    if c['archived'] or text == c['text']:
+                        raise ValueError('Change the wording of an active claim first.')
+                    selected = data.get('evidence_ids', [])
+                    if not isinstance(selected, list) or not all(isinstance(i, str) for i in selected):
+                        raise ValueError('Choose attached evidence.')
+                    linked = [e for e in c['evidence'] if e['id'] in selected]
+                    if len(linked) != len(selected):
+                        raise ValueError('Check the selected evidence.')
+                    c.setdefault('revisions', []).append(dict(previous=c['text'], revised=text,
+                        reason=reason, at=now(), from_version=expected, to_version=expected+1,
+                        evidence=[dict(id=e['id'], stance=e['stance'], record=deepcopy(e['record']),
+                                       locator_note=e.get('locator_note','')) for e in linked]))
+                    c['text'] = text
+                    invalidate_review(c)
                 elif action == 'archive':
                     if type(data.get('archived')) is not bool:
                         raise ValueError('Choose whether to archive the claim.')
@@ -285,6 +314,17 @@ class InvestigationStore(FolderStore):
                     e = next((e for e in c['evidence'] if e['id']==data.get('evidence_id')), None)
                     if e is None: raise ValueError('Choose attached evidence.')
                     e.update(self._assessment(data)); invalidate_review(c)
+                elif action == 'reasoning_note':
+                    # An annotation belongs to this exact attachment. It never
+                    # edits the capture, the assessment or the review.
+                    e = next((e for e in c['evidence'] if e['id']==data.get('evidence_id')), None)
+                    if e is None:
+                        raise ValueError('Choose attached evidence.')
+                    fields = {key: string(data.get(key, ''), 2000, key)
+                              for key in ('rationale', 'assumptions', 'limitations', 'questions')}
+                    if not any(fields.values()):
+                        raise ValueError('Write a note before saving.')
+                    e['reasoning'] = dict(**fields, claim_text=c['text'], at=now(), by='researcher')
                 elif action == 'review':
                     verdict = choice(data.get('verdict'), {'supported','mixed','challenged','insufficient'}, 'verdict')
                     note = string(data.get('note',''), 2000, 'Review rationale', True)

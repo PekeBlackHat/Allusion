@@ -14,6 +14,30 @@ def words(text):
     return [w for w in re.findall(r'[^\W_]+',unicodedata.normalize('NFKC',text).casefold()) if w not in STOP]
 
 
+def query_terms(text, aliases=()):
+    """Only researcher-supplied equivalents; no inferred translations/entities."""
+    original=set(words(text));expanded=set(original)
+    for group in aliases:
+        if any(set(words(term)) and set(words(term)) <= original for term in group):
+            expanded.update(words(' '.join(group)))
+    return expanded
+
+
+def alias_queries(question, aliases=(), limit=6):
+    """Single explicit substitutions preserve the rest of the original question."""
+    if identifiers(question):return []
+    result=[]
+    for group in aliases:
+        found=next((term for term in group if re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',question,re.I)),None)
+        if not found:continue
+        for term in group:
+            if term.casefold()==found.casefold():continue
+            query=re.sub(r'(?<!\w)'+re.escape(found)+r'(?!\w)',lambda _:term,question,flags=re.I)
+            if query not in result and len(query)<=2000:result.append(query)
+            if len(result)>=limit:return result
+    return result
+
+
 def lexical_variant(term):
     """Conservative Latin accent/regular-s fallback, never identifier normalization."""
     folded=''.join(c for c in unicodedata.normalize('NFKD',term) if not unicodedata.combining(c))
@@ -30,10 +54,7 @@ def identifiers(text):
 
 
 def lexical_rows(records, query, aliases=()):
-    wanted=set(words(query)); original=set(wanted)
-    for group in aliases:
-        if any(set(words(term)) and set(words(term)) <= original for term in group):
-            wanted.update(words(' '.join(group)))
+    wanted=query_terms(query,aliases)
     counts=[Counter(words(r.get('title','')+' '+r.get('excerpt',''))) for r in records]
     lengths=[sum(c.values()) for c in counts]; average=sum(lengths)/max(1,len(lengths))
     # Fallback matches receive less weight than exact surface terms. Keep original

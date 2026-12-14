@@ -31,6 +31,27 @@ class Agent:
 
 
 class AdaptiveTests(unittest.TestCase):
+    def test_run_display_exposes_actual_directions_without_rewriting_question(self):
+        value=ar.plan(state(),[],ar.options({}))
+        value['search_log']=[{'query':value['question'],'status':'returned'}, {'query':'Pressure loss microchannels experiments','status':'returned'}, {'query':'pressure loss microchannels experiments','status':'returned'}]
+        value['captures']=[source().model_dump(mode='json')]
+        report=ar.report_for(value);original=report.model_dump_json()
+        display=ar.report_display(report)
+        self.assertEqual(display['title'],'Search: Pressure loss microchannels experiments · 2 searches')
+        self.assertEqual(display['investigation_question'],value['question'])
+        self.assertEqual(display['investigation_direction_count'],2)
+        self.assertEqual(report.model_dump_json(),original)
+
+    def test_run_display_bounds_preview_and_handles_reference_only_runs(self):
+        value=ar.plan(state(),[],ar.options({}));value['captures']=[source().model_dump(mode='json')]
+        report=ar.report_for(value)
+        self.assertEqual(ar.report_display(report)['title'],'Source reading: Hydraulic resistance measurements')
+        report.search_queries=['different direction '+str(i)+' x'*200 for i in range(20)]
+        display=ar.report_display(report)
+        self.assertEqual(len(display['investigation_directions']),12)
+        self.assertEqual(display['investigation_direction_count'],20)
+        self.assertLess(len(display['title']),175)
+
     def run_plan(self,agent=None,**opts):
         value=ar.plan(state(),[],ar.options({'automatic':True,**opts}));value['status']='running'
         agent=agent or Agent();checkpoints=[]

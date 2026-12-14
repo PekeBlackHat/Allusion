@@ -52,6 +52,35 @@ class FolderApiTests(unittest.TestCase):
         self.assertEqual(self.request('/api/folders/'+key)[1]['name'],'New name')
         for rid,raw in self.original.items(): self.assertEqual((self.root/rid/'data.json').read_bytes(),raw)
 
+    def test_bulk_move_undo_is_atomic_and_preserves_reports(self):
+        first=self.create('First',['alpha']);second=self.create('Second',['beta'])
+        status,result=self.request('/api/folders',{'action':'move','folder_id':second,'report_ids':['alpha','private','alpha']})
+        self.assertEqual(status,200)
+        receipt=result['move_receipt']
+        self.assertEqual(receipt['before'],{'alpha':first,'private':None})
+        self.assertEqual(len(self.request('/api/folders/'+second)[1]['report_ids']),3)
+        self.assertEqual(self.request('/api/folders',{'action':'undo_move','receipt':receipt})[0],200)
+        self.assertEqual(self.request('/api/folders/'+first)[1]['report_ids'],['alpha'])
+        self.assertEqual(self.request('/api/folders/'+second)[1]['report_ids'],['beta'])
+        for rid,raw in self.original.items(): self.assertEqual((self.root/rid/'data.json').read_bytes(),raw)
+        self.assertEqual(self.request('/api/folders',{'action':'undo_move','receipt':receipt})[0],409)
+
+    def test_undo_refuses_newer_changes_without_partial_restore(self):
+        first=self.create('First',['alpha']);second=self.create('Second',['beta'])
+        _,result=self.request('/api/folders',{'action':'move','folder_id':second,'report_ids':['alpha','private']})
+        self.request('/api/folders',{'action':'move','folder_id':None,'report_ids':['alpha']})
+        self.assertEqual(self.request('/api/folders',{'action':'undo_move','receipt':result['move_receipt']})[0],409)
+        self.assertEqual(set(self.request('/api/folders/'+second)[1]['report_ids']),{'beta','private'})
+        self.assertEqual(self.request('/api/folders/'+first)[1]['report_ids'],[])
+
+    def test_undo_invalid_and_foreign_receipts_are_rejected(self):
+        key=self.create();store=server.folder_store()
+        receipt=store.move('local',['alpha'],None)
+        with self.assertRaises(FileNotFoundError): store.restore_move('other',receipt)
+        for invalid in (None,[],{}, {'before':{},'revisions':{}}, {**receipt,'revisions':{}}, {**receipt,'before':{'not-a-saved-report':key}}):
+            self.assertIn(self.request('/api/folders',{'action':'undo_move','receipt':invalid})[0],(400,404))
+        self.assertEqual(store.get('local',key)['report_ids'],['beta'])
+
     def test_branch_names_survive_rebuild_and_clear_but_never_transfer_to_other_evidence(self):
         key=self.create();store=server.folder_store();revision=store.get('local',key)['revision']
         bridge={'id':'first','url':'https://target.example/paper','source_anchor':{'url':'https://source.example/paper'},'mechanism':'hydraulic resistance','excerpt':'Original evidence'}

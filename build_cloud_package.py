@@ -5,8 +5,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parent
 FILES = ["Dockerfile", ".dockerignore", "compose.yaml", "requirements-core.txt",
          "allusion.py", "server.py", "access_control.py", "app_paths.py",
-         "history_store.py", "historical_sources.py", "source_intake.py", "search_intent.py", "semantic_local.py", "serendipity_grounding.py", "serendipity_intersections.py", "passage_index.py", "serendipity_web.py", "serendipity.py", "SERENDIPITY.md", "PROJECTS.md", "research_trails.py", "research_folders.py", "investigation.py", "adaptive_research.py", "research_retrieval.py", "source_quality.py", "scholarly_acquisition.py", "hypothesis.py", "nli_local.py", "evidence_decision.py", "ADAPTIVE_RESEARCH.md", "INVESTIGATION.md", "public_fetch.py", "Allusion.html",
-         "web/admin.html", "deploy/Caddyfile", "deploy/cloud.env.example", "CLOUD_SETUP.md", "news.py", "news_store.py"]
+         "history_store.py", "historical_sources.py", "source_intake.py", "search_intent.py", "semantic_local.py", "serendipity_grounding.py", "serendipity_intersections.py", "passage_index.py", "serendipity_web.py", "serendipity.py", "SERENDIPITY.md", "PROJECTS.md", "research_trails.py", "research_folders.py", "concordance.py", "panther_memory.py", "CONCORDANCE.md", "assets/arbor-bestiary-notices.md", "assets/binding-artwork.md", "investigation.py", "adaptive_research.py", "research_retrieval.py", "source_quality.py", "scholarly_acquisition.py", "hypothesis.py", "nli_local.py", "evidence_decision.py", "ADAPTIVE_RESEARCH.md", "INVESTIGATION.md", "public_fetch.py", "Allusion.html",
+         "web/admin.html", "deploy/Caddyfile", "deploy/cloud.env.example", "CLOUD_SETUP.md", "retire_legacy.py"]
 
 
 def build():

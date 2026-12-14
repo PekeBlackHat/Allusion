@@ -67,7 +67,7 @@ def probe(app):
         return body
 
     try:
-        for endpoint in ('/api/reports', '/api/folders', '/api/news/topics'):
+        for endpoint in ('/api/reports', '/api/folders'):
             assert request(endpoint) == []
         ids = []
         for i, (topic, passage) in enumerate(cases):

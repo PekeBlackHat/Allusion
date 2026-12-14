@@ -44,7 +44,6 @@ from historical_sources import (search_plan, select_candidates, extract_metadata
                                 access_barrier, period_mismatch, overlapping_copy)
 from public_fetch import public_get, search_target
 from historical_sources import canonical_url
-from news import NewsArticle, NewsOptions, NewsStory, explore_news, news_links
 from search_intent import SearchIntent, intent_queries, match_intent, intent_note
 from research_trails import (FollowUp, ResearchMemory, context_query,
                              generate_follow_ups, trail_markdown)
@@ -109,7 +108,6 @@ class SourceDoc(BaseModel):
     discovered_from: str = ""
     resolved_url: str = ""
     duplicate_of: str = ""
-    news: NewsArticle = Field(default_factory=NewsArticle)
     intent_match: bool | None = None
     text_pages: list[dict] = Field(default_factory=list)
     extraction: dict = Field(default_factory=dict)
@@ -151,10 +149,6 @@ class AllusionReport(BaseModel):
     search_candidate_count: int = 0
     follow_ups: List[FollowUp] = Field(default_factory=list)
     research_memory: ResearchMemory = Field(default_factory=ResearchMemory)
-    mode: str = 'research'
-    news_options: NewsOptions = Field(default_factory=NewsOptions)
-    stories: List[NewsStory] = Field(default_factory=list)
-    news_watch_id: str = ''
     search_intent: SearchIntent | None = None
     serendipity: dict | None = None
 
@@ -397,8 +391,6 @@ class AllusionAgent:
         )
 
         self.score_source(doc)
-        if getattr(self, 'news_mode', False) and not is_pdf:
-            doc.news.evidence_links = news_links(html, resolved_url)
         doc.keywords = top_keywords(doc.text, limit=12)
         return doc
 
@@ -522,18 +514,10 @@ class AllusionAgent:
         source_focus: str = "all",
         research_memory: ResearchMemory | None = None,
         previous_sources: List[SourceDoc] | None = None,
-        mode: str = 'research', news_options=None, previous_news_urls=(),
         search_intent=None,
     ) -> AllusionReport:
         if type(max_results) is not int or not 1 <= max_results <= 100:
             raise ValueError("Choose between 1 and 100 sources.")
-        if mode not in {'research', 'news'}:
-            raise ValueError('Choose research or news.')
-        if mode == 'news':
-            settings = NewsOptions.model_validate(news_options or {})
-            if search_intent is not None:
-                settings.search_intent = SearchIntent.model_validate(search_intent)
-            return explore_news(self, topic, max_results, settings, progress, previous_news_urls)
         if progress:
             progress("Searching public sources", 0, 0)
         memory = research_memory or ResearchMemory(root_topic=topic)

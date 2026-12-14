@@ -11,8 +11,9 @@ from historical_sources import source_identity, assess_source
 from investigation import now, search_plan, string
 from passage_index import PassageIndex
 from research_folders import FolderStore
-from research_retrieval import words, identifiers, lexical_rows
+from research_retrieval import words, identifiers, lexical_rows, query_terms, alias_queries
 from search_intent import research_outline
+from research_trails import ResearchMemory, branch_memory
 
 PROFILES = {
     'rapid':dict(searches=3,reads=8,hops=0,seconds=180),
@@ -46,6 +47,10 @@ def query_key(query):
     return ' '.join(query.casefold().split())
 
 
+def research_basis(state):
+    return sha256(json.dumps(dict(profile=state['profile'],claims=state['claims']),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+
+
 def task(kind,query,reason,priority=5,claim_id='',parent='',depth=0,url='',origin=None,status='ready'):
     identity=('url:'+source_identity(url)) if url else ('query:'+query_key(query))
     return dict(id=sha256(identity.encode()).hexdigest()[:20],kind=kind,query=query[:2000],reason=reason,
@@ -66,6 +71,8 @@ def plan(state,contexts,settings):
     if not claims:
         for direction in outline['directions']:
             add(task(direction['kind'],direction['query'],direction['reason'],6))
+        for query in alias_queries(question,state['profile'].get('aliases',[])):
+            add(task('vocabulary',query,'Use an equivalent explicitly supplied in your research compass; this is not an automatic translation.',7,status='proposed'))
     for c in claims:
         stances={e['stance'] for e in c['evidence']}
         completed={s['direction'] for s in c['searches']}
@@ -91,7 +98,131 @@ def plan(state,contexts,settings):
                 investigation_revision=state['revision'],profile=deepcopy(state['profile']),settings=settings,tasks=tasks,
                 counters=dict(searches=0,reads=0,cache_hits=0,duplicates=0,accepted=0,failed=0,seconds=0),
                 captures=[],seen_urls=[],fingerprints=[],host_reads={},search_log=[],citation_edges=[],terminology=[],warnings=[],
-                report_id='',cancel_requested=False,lease='',empty_searches=0,outline=outline)
+                report_id='',cancel_requested=False,lease='',empty_searches=0,outline=outline,basis=research_basis(state))
+
+
+def refine_plan(state,contexts,settings,parent_id,direction,question,mode,previous=None):
+    """Prepare a child in the existing queue; never execute or change the compass."""
+    if mode not in {'narrow','redirect','challenge','expand'}:
+        raise ValueError('Choose narrow, redirect, challenge, or expand.')
+    direction=string(direction,2000,'Parent search direction',True)
+    question=string(question,2000,'Refined research question',True)
+    parent=next((c['report'] for c in contexts if c['id']==parent_id),None)
+    if parent is None:raise ValueError('The parent investigation must belong to this project.')
+    if direction not in parent.search_queries:
+        raise ValueError('Choose a recorded search direction from the parent investigation.')
+    if query_key(question)==query_key(direction):
+        raise ValueError('Describe what you want to narrow, redirect, challenge, or expand before preparing a refinement.')
+    memory=branch_memory(parent_id,parent)
+    memory.steps[-1].topic=report_display(parent)['title']
+    inherited=parent.research_memory.lineage
+    objective=inherited.get('objective') or state['profile']['question'] or parent.query or parent.topic
+    # Current human-edited compass takes precedence; parent snapshot stays in its report.
+    profile=deepcopy(state['profile']);profile['question']=question
+    pending=[dict(kind='unfinished_direction',text=t['query'],status=t['status'],task_id=t['id'])
+             for t in (previous or {}).get('tasks',[]) if t['status'] in {'ready','working','proposed','deferred','failed'}]
+    pending += [dict(kind='suggested_follow_up',text=f.question) for f in parent.follow_ups]
+    pending += [dict(kind='reported_limit',text=c) for c in parent.cautions if c]
+    if not previous:
+        pending += [dict(kind='unfinished_direction',**q) for q in inherited.get('open_directions',[])]
+    pending += deepcopy(inherited.get('unresolved',[]))
+    pending=list({(q['kind'],q['text']):q for q in pending}.values())
+    terminology=deepcopy(inherited.get('terminology',[])) + deepcopy((previous or {}).get('terminology',[]))
+    terminology=list({(t.get('phrase',''),t.get('url','')):t for t in terminology}.values())
+    claims=[dict(claim_id=c['id'],text=c['text'],warnings=c.get('warnings',[]),
+                 evidence=deepcopy(c.get('evidence',[])),review=deepcopy(c.get('review')))
+            for c in state['claims'] if not c.get('archived')]
+    evidence=[dict(report_id=c['id'],url=d.url,title=d.title,status=d.status,
+                   scope=d.extraction.get('scope','Captured excerpt')) for c in contexts for d in c['report'].sources]
+    memory.root_topic=objective
+    memory.lineage=dict(version=1,objective=objective,direction=direction,question=question,mode=mode,
+        constraints=profile.get('context',''),aliases=deepcopy(profile.get('aliases',[])),
+        source_focus=settings['source_focus'],evidence=evidence,unresolved=pending,
+        claims=claims,terminology=terminology,
+        parent_title=report_display(parent)['title'])
+    # Only this child's question generates new tasks. Other claims stay available
+    # as context and review records, not silently scheduled as unrelated searches.
+    value=plan(dict(state,profile=profile,claims=[]),[],settings)
+    value['basis']=research_basis(state)
+    value['research_memory']=memory.model_dump(mode='json')
+    value['context_report_ids']=[c['id'] for c in contexts]
+    value['context_fingerprints']={c['id']:sha256(c['report'].model_dump_json().encode()).hexdigest() for c in contexts}
+    value['tasks'][0].update(kind=mode,reason='Researcher-selected '+mode+' refinement of the recorded parent direction.')
+    value['reused_searches']=[]
+    prior_ids={s.report_id for s in memory.steps}|{parent_id}
+    logs={query_key(t['query']):t for t in (previous or {}).get('tasks',[]) if not t['url'] and 'hits' in t}
+    successful={query_key(s['query']) for s in (previous or {}).get('search_log',[]) if s['status']=='returned'}
+    for t in value['tasks']:
+        old=logs.get(query_key(t['query']))
+        if old and query_key(t['query']) in successful:
+            t['hits']=deepcopy(old['hits']);t['cursor']=old.get('cursor',0)
+            value['reused_searches'].append(dict(query=t['query'],report_id=parent_id,kind='saved_search_results'))
+        else:
+            found=next((c for c in contexts if c['id'] in prior_ids and
+                        query_key(t['query']) in {query_key(q) for q in c['report'].search_queries}),None)
+            known_failure=any(query_key(s['query'])==query_key(t['query']) and s['status']!='returned'
+                              for s in (previous or {}).get('search_log',[]))
+            if found and not known_failure:
+                # Legacy reports lack result cursors. Keep a visible deferred task;
+                # an explicit decision is needed to repeat a historical query.
+                t.update(status='deferred',reason='Already searched in an earlier report. Read its evidence first; approve explicitly to repeat.')
+                value['reused_searches'].append(dict(query=t['query'],report_id=found['id'],kind='repeat_deferred'))
+    value['reason']='Refinement prepared. Review inherited context and searches, then explicitly start approved research.'
+    return value
+
+
+def validate_refinement(value,state,contexts):
+    if not value.get('research_memory',{}).get('lineage'):return
+    if value['basis']!=research_basis(state):
+        raise ValueError('The research compass or evidence review changed. Prepare this refinement again before starting.')
+    present={c['id'] for c in contexts}
+    if not set(value.get('context_report_ids',[]))<=present:
+        raise ValueError('Inherited research was moved or removed. Prepare this refinement again before starting.')
+    for c in contexts:
+        expected=value.get('context_fingerprints',{}).get(c['id'])
+        if expected and expected!=sha256(c['report'].model_dump_json().encode()).hexdigest():
+            raise ValueError('An inherited report changed. Prepare this refinement again to use its current evidence.')
+
+
+def continue_plan(state,contexts,settings,previous):
+    """Explicit new budget for the same project's unfinished ordinary directions."""
+    if not previous or previous.get('kind')=='scholarly_acquisition':
+        raise ValueError('Choose an ordinary investigation with unfinished directions. Scholarly queues use their existing resume controls.')
+    if previous['status'] in {'running','saving'}:raise RuntimeError('Pause research before preparing its continuation.')
+    if previous.get('basis'):
+        unchanged=previous['basis']==research_basis(state)
+    else:
+        unchanged=previous['profile']==state['profile'] and previous['investigation_revision']==state['revision']
+    if not unchanged:raise ValueError('The question or evidence has changed. Prepare a fresh plan so your corrections guide the research.')
+    pending=[t for t in previous['tasks'] if t['status'] in {'ready','working','proposed','deferred'}]
+    if not pending:raise ValueError('No unfinished directions remain. Prepare a new question or plan.')
+    value=plan(state,contexts,settings)
+    if previous.get('research_memory'):
+        for key in ('research_memory','context_report_ids','context_fingerprints','reused_searches'):
+            value[key]=deepcopy(previous.get(key,[]))
+        value['question']=previous['question'];value['profile']=deepcopy(previous['profile'])
+        value['outline']=deepcopy(previous.get('outline'))
+        parent=next((c['report'] for c in contexts if c['id']==previous.get('report_id')),None)
+        if parent:
+            memory=branch_memory(previous['report_id'],parent)
+            memory.lineage=dict(memory.lineage,mode='continue')
+            value['research_memory']=memory.model_dump(mode='json')
+    # No completed/rejected query is recreated. Preserve cached hit cursors and
+    # approval decisions; carry no private material from another project/store.
+    value['tasks']=deepcopy(pending)
+    ids={t['id'] for t in value['tasks']}
+    for t in value['tasks']:
+        if t['status']=='working':t['status']='ready'
+        if t['parent'] and t['parent'] not in ids:
+            t['previous_parent']=t['parent'];t['parent']=''
+        t['previous_new_sources']=t['new_sources'];t['new_sources']=0
+        t['previous_attempts']=t['attempts'];t['attempts']=0
+        t['log']=[]
+    value['continuation']=dict(run_id=previous['id'],report_id=previous.get('report_id',''),
+        carried_directions=len(pending),previous_counters=deepcopy(previous['counters']),
+        note='New budget for unfinished directions. Earlier results and decisions stay in the previous run; no evidence is promoted.')
+    value['reason']='Continuation prepared. Review the remaining directions and new budget before starting.'
+    return value
 
 
 class AdaptiveStore(FolderStore):
@@ -229,7 +360,13 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
         from scholarly_acquisition import execute_acquisition
         return execute_acquisition(value,contexts,agent,checkpoint,control,clock)
     started=clock();prior_seconds=value['counters']['seconds'];settings=value['settings']
-    existing={source_identity(d.resolved_url or d.url):d for c in contexts for d in c['report'].sources if d.status in {'ok','thin_text'}}
+    existing={}
+    documents=[d for c in contexts for d in c['report'].sources]+[SourceDoc.model_validate(d) for d in value['captures']]
+    for d in documents:
+        if d.status in {'ok','thin_text'} and len(doc_text(d).strip())>=90:
+            for address in (d.url,d.resolved_url):
+                key=source_identity(address)
+                if key:existing[key]=d
     knownprints={fingerprint(d) for d in existing.values()}|set(value['fingerprints'])
     seen=set(value['seen_urls']);searches={query_key(x['query']) for x in value['search_log']}
     def save():
@@ -256,7 +393,9 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
         if not key or key in seen:return
         if key in existing:
             seen.add(key);value['seen_urls']=sorted(seen)
-            value['counters']['cache_hits']+=1;expand(existing[key],t);save();return
+            value['counters']['cache_hits']+=1
+            t['log'].append(dict(url=hit.url,status='reused_saved_capture',scope=existing[key].extraction.get('scope','Captured excerpt')))
+            expand(existing[key],t);save();return
         if value['counters']['reads']>=settings['reads']: raise Exhausted('Source-read budget reached.')
         host=urlsplit(hit.url).hostname or ''
         if value['host_reads'].get(host,0)>=6:
@@ -275,7 +414,8 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
             value['counters']['duplicates']+=1;t['log'].append(dict(url=hit.url,status='duplicate'));save();return
         # Require both the branch and originating objective to retain context.
         # A named identifier is handled exactly; no claim support is inferred.
-        root=set(words(value['question']));branch=set(words(t['query']));actual=set(words(doc.title+' '+body))
+        aliases=value['profile'].get('aliases',[])
+        root=query_terms(value['question'],aliases);branch=query_terms(t['query'],aliases);actual=set(words(doc.title+' '+body))
         exact=bool(identifiers(t['query']) and identifiers(t['query'])<=identifiers(doc.title+' '+doc.url+' '+body))
         relevant=exact or (len(actual&branch)>=min(2,len(branch)) and bool(root&actual))
         if not relevant:t['log'].append(dict(url=hit.url,status='outside_scope'));save();return
@@ -285,7 +425,10 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
         doc.discovery_queries=[t['query']];doc.discovered_from=(t.get('origin') or {}).get('url','')
         if settings['source_focus']!='all' and doc.historical_source_type!=settings['source_focus']:
             t['log'].append(dict(url=hit.url,status='source_type_unconfirmed',observed_type=doc.historical_source_type));save();return
-        knownprints.add(fp);value['fingerprints'].append(fp);existing[resolved]=doc
+        knownprints.add(fp);value['fingerprints'].append(fp)
+        for address in (hit.url,doc.url,doc.resolved_url):
+            identity=source_identity(address)
+            if identity:existing[identity]=doc
         seen.add(resolved);value['seen_urls']=sorted(seen)
         value['captures'].append(doc.model_dump(mode='json'));value['counters']['accepted']+=1;t['new_sources']+=1
         t['log'].append(dict(url=hit.url,status='captured',scope=doc.extraction.get('scope','Saved excerpt only.')))
@@ -302,7 +445,8 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
             def priority(t):
                 parent=next((x for x in value['tasks'] if x['id']==t['parent']),{})
                 used=sum(x['status']=='complete' and x['kind']==t['kind'] for x in value['tasks'])
-                return t['priority']+min(3,parent.get('new_sources',0))-.5*t['depth']-used
+                claim_used=sum(x['status']=='complete' and x['claim_id']==t['claim_id'] for x in value['tasks']) if t['claim_id'] else 0
+                return t['priority']+min(3,parent.get('new_sources',0))-.5*t['depth']-used-2*claim_used
             affordable=[t for t in ready if t['url'] or 'hits' in t or value['counters']['searches']<settings['searches']]
             if not affordable: raise Exhausted('Search budget reached.')
             if value['counters']['reads']>=settings['reads']: raise Exhausted('Source-read budget reached.')
@@ -334,7 +478,11 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
                     t['cursor']+=1;save()
                 value['empty_searches']=value['empty_searches']+1 if t['new_sources']==0 else 0
             t['status']='complete';save()
-            if value['empty_searches']>=3 and not any(x['status']=='ready' and x['url'] for x in value['tasks']):
+            if len(value['search_log'])>=3 and all(s['status']=='provider_failed' for s in value['search_log'][-3:]):
+                value.update(status='paused',reason='Three search attempts were unavailable. Untried directions are saved; resume later or add a known source. This is a provider failure, not evidence that the literature is empty.');break
+            # A dry first topic must not abandon untouched questions/claims.
+            untried_roots=any(x['status']=='ready' and not x['parent'] and x['kind'] not in {'terminology','reference'} for x in value['tasks'])
+            if value['empty_searches']>=3 and not untried_roots and not any(x['status']=='ready' and x['url'] for x in value['tasks']):
                 value.update(status='complete',reason='Three consecutive searches added no new readable, in-scope sources. Remaining directions are retained; no claim of exhaustive coverage.');break
     except Cancelled:value.update(status='paused',reason='Paused between network operations. Captured evidence and reserved budgets are preserved.')
     except Exhausted as exc:value.update(status='complete',reason=str(exc))
@@ -345,13 +493,56 @@ def execute(value,contexts,agent,checkpoint,control=lambda:False,clock=time.mono
     return value
 
 
+def report_display(report):
+    """Extractive library labels for old and new runs; never rewrite the archive."""
+    question=report.query or report.topic.removeprefix('Investigation: ')
+    queries=[];seen=set()
+    for query in report.search_queries:
+        key=query_key(query)
+        if key and key not in seen:
+            seen.add(key);queries.append(query)
+    specific=next((q for q in queries if query_key(q)!=query_key(question)),None)
+    direction=specific or (queries[0] if queries else '')
+    if direction:
+        label='Search: '+' '.join(direction.split())
+    elif report.sources:
+        label='Source reading: '+report.sources[0].title
+    else:
+        label='Investigation round'
+    if len(label)>150:label=label[:147].rsplit(' ',1)[0]+'…'
+    if len(queries)>1:label+=f' · {len(queries)} searches'
+    return dict(title=label,investigation_question=report.research_memory.lineage.get('objective') or question,
+                investigation_refinement={k:v for k,v in report.research_memory.lineage.items() if k in {'mode','question'}},
+                investigation_directions=queries[:12],investigation_direction_count=len(queries))
+
+
 def report_for(value):
+    memory=ResearchMemory.model_validate(value.get('research_memory',{}))
+    if not memory.lineage:
+        memory.lineage=dict(version=1,objective=value['question'],constraints=value['profile'].get('context',''),
+                            aliases=value['profile'].get('aliases',[]))
+    memory.lineage['open_directions']=[dict(text=t['query'],status=t['status']) for t in value['tasks']
+                                    if t['status'] not in {'complete','rejected'}]
     lines=['# Adaptive investigation: '+value['question'],value['reason'],
            'Discovery candidates only. No claim has been automatically supported, contradicted, or verified.']
     lines+=['\n## Searches']+[f'- {s["query"]} ({s["status"]})' for s in value['search_log']]
     lines+=['\n## Source captures']+[f'- {d["title"]}: {d["url"]}' for d in value['captures']]
-    return AllusionReport(topic='Investigation: '+value['question'],generated_at=now(),query=value['question'],
+    if value.get('continuation'):
+        lines+=['\n## Research continuity',value['continuation']['note'],
+                'Previous run: '+value['continuation']['run_id'],
+                'Previous report: '+(value['continuation']['report_id'] or 'No source report saved')]
+    lines+=['\n## Research lineage','Project objective: '+memory.lineage['objective'],
+            'This investigation: '+value['question'],'Parent report: '+(memory.parent_report_id or 'Root investigation'),
+            'Refinement intent: '+memory.lineage.get('mode','original'),
+            'Constraints: '+memory.lineage.get('constraints',''),
+            'Inherited source references: '+str(len(memory.lineage.get('evidence',[]))),
+            'Inherited context is not new independent corroboration. Review records remain with their project claims.',
+            '\n### Open directions']+[f'- {t["text"]} ({t["status"]})' for t in memory.lineage['open_directions']]
+    lines+=['\n### Inherited questions and limits']+[f'- {x["text"]}' for x in memory.lineage.get('unresolved',[])]
+    report=AllusionReport(topic='Investigation: '+value['question'],generated_at=now(),query=value['question'],
         sources=[SourceDoc.model_validate(d) for d in value['captures']],themes=[],niche_signals=[],mainstream_signals=[],
         allusions=[],observations=[],analytical_findings=[],cautions=[value['reason'],'Citation links and retrieval relevance do not establish support.'],
         markdown='\n'.join(lines),search_queries=[s['query'] for s in value['search_log']],source_focus=value['settings']['source_focus'],
-        search_audit={k:v for k,v in value['counters'].items() if type(v) is int})
+        research_memory=memory,search_audit={k:v for k,v in value['counters'].items() if type(v) is int})
+    report.topic=report_display(report)['title']
+    return report

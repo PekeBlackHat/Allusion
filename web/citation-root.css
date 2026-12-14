@@ -1,0 +1,78 @@
+/* A single project surface. The engraving is entirely optional. */
+#report-actions{margin:12px 0}
+body[data-workspace=tree] #report-actions,#at-scene.standard-tree :is(.lb-art,#rochester,.at-engraving),
+#at-scene:not(.lb) #rochester,#at-scene:not(.project-tree) :is(#tree-scope,#tree-back,#tree-library,#tree-all-views),
+#at-scene.project-tree .at-edition,#at-scene.project-tree:not(.in-comparison) .at-top :is([data-at-drawer=records],[data-manuscript-mode]),
+#at-scene.project-tree.in-comparison .at-top [data-manuscript-mode],
+#at-scene.project-tree [hidden]{display:none!important}
+#at-scene.project-tree .at-top nav{display:flex;gap:clamp(5px,1vw,18px);align-items:center}
+#at-scene.project-tree .at-top nav button{min-height:42px;white-space:nowrap;padding:6px}
+#at-scene.project-tree .at-top :is(#tree-scope,#tree-back){max-width:min(23vw,250px);text-overflow:ellipsis;overflow:hidden}
+#at-scene.project-tree #tree-scope{background:#10241b;color:#f2dfa9;border:1px solid #857348;border-radius:4px;padding:10px;font:15px var(--serif);height:44px}
+#at-scene.project-tree .at-top [data-at-drawer=collections]{display:inline-block!important;color:#e9cf88}
+#at-scene.project-tree #at-context h1{overflow-wrap:anywhere;font:clamp(24px,2.2vw,38px)/1.14 var(--serif);max-height:5.8em;overflow:auto;pointer-events:auto}
+#at-scene.project-tree #at-marginalia button{min-height:44px}
+#at-scene.project-tree #at-marginalia .at-text{display:block}
+#at-scene #root-source{pointer-events:auto;font-size:16px!important;min-height:44px}
+#at-scene .rt-evidence li{border-top:1px solid #91794970;padding:14px 0;line-height:1.45}
+#at-scene .rt-evidence a{color:#edd492;text-decoration:underline;text-underline-offset:4px;display:block;min-height:44px;padding:9px 0;overflow-wrap:anywhere}
+.rt-evidence small{display:block;color:#b4c4b9;overflow-wrap:anywhere}
+/* Keep the museum image still unless a reader opens a documented loop. */
+#rochester{pointer-events:none;filter:brightness(1.21)}
+.root-awake #rochester .rt-touch{cursor:pointer;pointer-events:all;touch-action:manipulation}
+.root-awake #rochester .rt-foot{filter:brightness(1.18)}
+.root-awake #rochester .rt-paint use{pointer-events:visiblePainted;cursor:pointer}
+#rochester .rt-touch:focus-visible{outline:none;stroke:#ffe496;stroke-width:3;stroke-dasharray:5 5}
+#sidebar #show-binding,#at-scene .at-top #binding-toggle{
+ display:inline-flex;align-items:center;gap:10px;min-height:42px;padding:8px 13px!important;
+ border:1px solid #9b8249;border-radius:6px;background:#b2944110;color:#e5c885!important;
+ font:15px var(--serif)!important;white-space:nowrap;
+}
+#sidebar #show-binding{justify-content:space-between;width:100%;margin:4px 0 14px}
+#at-scene .at-top #binding-toggle:before{content:"";width:9px;height:9px;border:1px solid currentColor;transform:rotate(45deg)}
+#at-scene .at-top #binding-toggle[aria-pressed=true]{background:#dcc387;color:#13231a!important;text-decoration:none}
+#at-scene .at-top #binding-toggle[aria-pressed=true]:before{background:currentColor}
+#sidebar #show-binding:hover,#at-scene .at-top #binding-toggle:hover{border-color:#f8df9f}
+#binding-picker{width:min(92vw,420px);background:#0b201b;color:#f2e7c9;border:1px solid #927d48;padding:24px;border-radius:9px}
+#binding-picker::backdrop{background:#03110edb}
+#binding-picker h2{font:26px var(--serif);margin:0}
+#binding-picker p{color:var(--muted);margin:10px 0 18px}
+#binding-picker form{float:right}
+#binding-picker button{font:17px var(--serif);color:#ead697;background:none;border:none;cursor:pointer}
+#binding-picker form button{font-size:24px;padding:0 6px 10px 14px}
+#binding-picker [data-binding-project]{width:100%;display:flex;justify-content:space-between;text-align:left;gap:1em;padding:13px 4px;border-top:1px solid #ad985e55;overflow-wrap:anywhere}
+#binding-picker button:is(:hover,:focus-visible){color:#fff3c0;background:#be9b5314}
+@media(max-width:700px){
+ #at-scene .at-top #binding-toggle{font-size:14px!important;padding:6px 10px!important}
+}
+@media(max-width:1100px){
+ #at-scene.project-tree .at-top{padding:8px 14px;gap:10px}
+ #at-scene.project-tree .at-top nav{flex-wrap:wrap;gap:2px 8px}
+ #at-scene.project-tree .at-brand small{display:none}
+}
+@media(max-width:700px){
+ #at-scene.project-tree .at-top{min-height:100px;height:auto}
+ #at-scene.project-tree .at-top nav{justify-content:flex-start;gap:0 11px}
+ #at-scene.project-tree .at-brand small{display:inline}
+ #at-scene.project-tree .at-top :is(#tree-scope,#tree-back){max-width:42vw}
+ #at-scene.project-tree .at-top #binding-toggle{top:7px}
+ #at-scene.project-tree #at-context{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px}
+ #at-scene.project-tree #at-context h1{font-size:22px;margin:0;max-width:100%}
+ #at-scene.project-tree #at-context .ar-margin{display:none}
+ #at-scene.project-tree #at-marginalia{overflow:visible}
+ #at-scene.project-tree #at-drawer:not([hidden]):has(.rt-evidence){width:100%;max-width:100%}
+}
+
+#at-scene.project-tree #at-marginalia button.at-action{color:#172319;margin-block:10px 5px}
+#at-scene.project-tree #at-marginalia .at-fine{margin:8px 0}
+#at-scene .rt-evidence ol{padding-left:24px}
+#at-scene .rt-evidence li{padding:8px 0}
+#at-scene.project-tree #at-context h1{text-wrap:balance}
+@media(min-width:701px){
+ #at-scene.project-tree.in-comparison #at-context h1{font-size:clamp(19px,1.88vw,34px)}
+}
+@media(max-width:700px){
+ #at-scene.project-tree .at-top nav button{font-size:13px}
+ #at-scene.project-tree .at-top nav{column-gap:6px}
+ #at-scene.project-tree #tree-scope{font-size:14px}
+}

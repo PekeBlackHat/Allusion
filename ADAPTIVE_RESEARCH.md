@@ -1,5 +1,33 @@
 # Adaptive investigation: first orchestration milestone
 
+## Research continuity — December 9, 2026
+
+When an ordinary investigation ends with unfinished directions, **Prepare next
+research round** creates a new, reviewable budget for those directions. It keeps
+saved result cursors and approval/defer decisions; it does not repeat completed
+queries, revive rejected directions, or start network work until you press Start.
+The earlier run remains available through **Export previous research log**.
+Changing the question, claims or attached evidence requires a fresh plan so that
+human corrections govern subsequent research. Scholarly acquisition keeps its
+existing persistent queue and resume controls.
+
+Saved captures are recognized through their original and resolved addresses,
+including captures from a resumed run. Reuse is reported separately from new
+captures and independent corroboration. Empty searches no longer abandon
+untouched root directions; three consecutive unavailable provider calls pause
+with a provider-failure explanation. Claim scheduling balances first attempts
+across claims within the existing budget.
+
+For a question without formal claims, explicit compass vocabulary can propose
+bounded alternate searches. These preserve the rest of the wording and require
+review; they are not invented translations. The same checked vocabulary now
+informs retention as well as ranking. Exact identifiers are not rewritten.
+
+These changes improve continuity, not scholarly verification. A nine-topic live
+comparison showed lower acquisition coverage for the revised runs amid variable
+provider availability. A separate fixed-response replay demonstrated fewer
+repeated reads. Do not infer general relevance or accuracy from those checks.
+
 ## System refinement — December 8, 2026
 
 Plain-language questions can now prepare persistent, editable research directions without a formal claim or vocabulary setup. The engine preserves the original wording and marks its overview/limitations scaffold as suggested, not inferred knowledge. Existing claims still drive targeted evidence searches. Optional controls retain budgets, source preferences and approval of subsequent directions.
@@ -419,3 +447,14 @@ are excluded from sharing distributions.
 Exact next task: evaluate a larger independently reviewed
 retrieval corpus before adding one scholarly citation adapter. Automated
 contradiction judgments and image/folio verification remain unimplemented.
+
+
+## Refining a saved investigation
+
+In a project's Sources & searches, expand **Project question & searches** and choose **Refine this direction**. Select narrow, redirect, challenge, or expand, then write the specific next question. **Prepare refinement** stores a plan without calling search providers; **Start approved research** is the separate execution approval.
+
+Refinements use the existing adaptive queue and `ResearchMemory`. They keep the original objective, parent and ancestry, current project constraints, checked vocabulary, observed terminology with provenance, source references, recorded open directions and limits, and snapshots of claim assessments. The intent selector records the researcher's choice; it does not invent an interpretation or verify a claim. Changing direction does not overwrite the governing project question. Subsequent reports retain actual executed queries and descriptive, extractive search titles.
+
+Existing project captures are reused when encountered. Matching successful parent queries reuse saved hit cursors. Historical repeats without a reusable cursor are deferred for explicit review. Failed provider requests remain retryable. Source references and reused captures are not counted as new independent evidence. A moved, removed, or changed inherited report, or changed compass/claim review, requires preparing the refinement again before execution.
+
+Child reports are ordinary project reports: organization, passage review, Serendipity context, JSON/HTML exports, and human assessments use the existing workflows. Original reports are not rewritten to backfill lineage. Older investigations receive display labels from recorded searches; no parent relationships are guessed. Refinements with no new captures still save their search record and unresolved directions after execution.

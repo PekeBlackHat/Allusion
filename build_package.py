@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parent
 
 def package_bytes():
     files = ["Allusion.html", "Start Allusion.cmd", "Start Allusion.command", "bootstrap.py", "server.py",
-             "allusion.py", "access_control.py", "app_paths.py", "history_store.py", "historical_sources.py", "source_intake.py", "search_intent.py", "semantic_local.py", "serendipity_grounding.py", "serendipity_intersections.py", "passage_index.py", "serendipity_web.py", "serendipity.py", "SERENDIPITY.md", "PROJECTS.md", "research_trails.py", "research_folders.py", "investigation.py", "adaptive_research.py", "research_retrieval.py", "source_quality.py", "scholarly_acquisition.py", "hypothesis.py", "nli_local.py", "evidence_decision.py", "ADAPTIVE_RESEARCH.md", "INVESTIGATION.md", "build_package.py", "requirements-core.txt",
-             "SETUP.md", "PRIVACY.md", "web/admin.html", "public_fetch.py", "news.py", "news_store.py"]
+             "allusion.py", "access_control.py", "app_paths.py", "history_store.py", "historical_sources.py", "source_intake.py", "search_intent.py", "semantic_local.py", "serendipity_grounding.py", "serendipity_intersections.py", "passage_index.py", "serendipity_web.py", "serendipity.py", "SERENDIPITY.md", "PROJECTS.md", "research_trails.py", "research_folders.py", "concordance.py", "panther_memory.py", "CONCORDANCE.md", "assets/arbor-bestiary-notices.md", "assets/binding-artwork.md", "investigation.py", "adaptive_research.py", "research_retrieval.py", "source_quality.py", "scholarly_acquisition.py", "hypothesis.py", "nli_local.py", "evidence_decision.py", "ADAPTIVE_RESEARCH.md", "INVESTIGATION.md", "build_package.py", "requirements-core.txt",
+             "SETUP.md", "PRIVACY.md", "web/admin.html", "public_fetch.py", "retire_legacy.py"]
     files += [str(path.relative_to(ROOT)) for path in sorted((ROOT / "config").glob("*.txt"))]
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:

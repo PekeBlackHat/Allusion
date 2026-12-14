@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" class="arbor-rig" aria-hidden="true">
+ <defs>
+  <image id="@ID@-paint" href="@PAINT@" width="1536" height="1024"/>
+  <clipPath id="@ID@-tail"><path d="M0 0H479V414L262 519L0 508Z"/></clipPath>
+  <clipPath id="@ID@-wing"><path d="M482 0H1020V413L951 464Q745 548 482 491Z"/></clipPath>
+  <mask id="@ID@-body" maskUnits="userSpaceOnUse" x="0" y="0" width="1536" height="1024">
+   <rect width="1536" height="1024" fill="white"/>
+   <rect width="1536" height="1024" clip-path="url(#@ID@-tail)"/>
+   <rect width="1536" height="1024" clip-path="url(#@ID@-wing)"/>
+  </mask>
+ </defs>
+ <use href="#@ID@-paint" mask="url(#@ID@-body)"/>
+ <g class="arbor-joint branch-tail" style="transform-origin:230px 503px"><use href="#@ID@-paint" clip-path="url(#@ID@-tail)"/></g>
+ <g class="arbor-joint branch-wing" style="transform-origin:799px 496px"><use href="#@ID@-paint" clip-path="url(#@ID@-wing)"/></g>
+</svg>

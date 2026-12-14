@@ -1,8 +1,14 @@
 # Investigations
 
-Open **Your projects → a project → Investigation**. Start with a governing
-question and one testable claim. This workspace works with any topic; it does not
+Open **Your projects → a project → Investigation**. Start with an ordinary
+question and choose **Prepare research**. Review the directions, then start;
+formal claims and the research compass are optional. This workspace works with any topic; it does not
 ship with the developer's historical research, claims, or source collection.
+
+The steps below describe the optional evidence-review workflow. For multi-session
+work, completed ordinary runs with unfinished directions offer **Prepare next
+research round**. Earlier logs remain exportable, and continuing does not move
+research between projects. See [ADAPTIVE_RESEARCH.md](ADAPTIVE_RESEARCH.md).
 
 1. Save a research compass: your question, scope, and checked vocabulary groups.
    Use one group per line, separated by `|`. Variants can be translations,
@@ -38,7 +44,7 @@ ship with the developer's historical research, claims, or source collection.
    not fabricated; supplied Chicago citations still need editorial checking.
 
 Changing a claim, its evidence, its research compass, or completing a new search
-clears its previous assessment. Moving a source out of the project preserves the
+preserves its previous assessment and marks it for re-review. Moving a source out of the project preserves the
 saved evidence snapshot and marks the assessment for re-review. Claims can be
 archived and restored. Saving uses revision checks so a second window cannot
 silently overwrite newer work. Audit snapshots live in the existing account-

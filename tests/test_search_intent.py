@@ -1,12 +1,7 @@
-import tempfile
 import unittest
-from datetime import datetime, timezone
-from pathlib import Path
 from unittest.mock import patch
 
 from allusion import AllusionAgent, SearchResult, SourceDoc
-from news import NewsOptions, classify, group_stories
-from news_store import NewsStore
 from search_intent import SearchIntent, intent_queries, match_intent
 
 
@@ -37,23 +32,10 @@ class IntentTests(unittest.TestCase):
         literal = SearchIntent(mode='words', focus='car color')
         self.assertFalse(match_intent(literal, '', 'Automobile colour trends', '')['relevant'])
 
-    def test_options_validation_and_saved_topic_roundtrip(self):
+    def test_options_validation(self):
         for data in ({'mode':'anything'}, {'focus':[]}, {'focus':'x'*4001}):
             with self.assertRaises(ValueError):
                 SearchIntent.model_validate(data)
-        with tempfile.TemporaryDirectory() as temp:
-            store = NewsStore(Path(temp)/'news.db')
-            key = store.save('owner', 'Crusades in the media', {'search_intent':{'mode':'words','focus':'crusade'}})
-            self.assertEqual(store.get('owner', key)['options']['search_intent'], {'mode':'words','focus':'crusade','context':'auto'})
-
-    def test_intent_does_not_bypass_news_date_or_verification(self):
-        doc = SourceDoc(title='A crusade for cleaner rivers', domain='example.org', url='https://example.org/story', text='Reporters investigated water quality. '*20)
-        options = NewsOptions(search_intent=SearchIntent(mode='words', focus='crusade'))
-        doc.news = classify(doc, {}, 'Crusades in the media', options, datetime.now(timezone.utc))
-        self.assertTrue(doc.news.relevant)
-        self.assertEqual(doc.news.date_status, 'unknown')
-        self.assertEqual(group_stories([doc]), [])
-
     def test_research_uses_interpretation_and_retains_rejected_candidates(self):
         hits = [SearchResult(title='Crusades in cinema',url='https://example.org/film'),
                 SearchResult(title='A crusade for cleaner rivers',url='https://example.net/water')]
@@ -62,7 +44,7 @@ class IntentTests(unittest.TestCase):
         agent = AllusionAgent(delay_seconds=0)
         try:
             with patch.object(agent,'search',return_value=hits) as search, patch.object(agent,'fetch_text',side_effect=fetch):
-                report = agent.explore('Crusades in the media',max_results=2,search_intent={'mode':'subject','focus':'medieval Crusades film depictions'})
+                report = agent.explore('Screen media and medieval campaigns',max_results=2,search_intent={'mode':'subject','focus':'medieval Crusades film depictions'})
             self.assertTrue(all('media' not in call.args[0] for call in search.call_args_list))
             self.assertEqual(len(report.sources),2)
             self.assertEqual([d.intent_match for d in report.sources], [True,False])

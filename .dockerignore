@@ -17,6 +17,7 @@
 !serendipity_web.py
 !serendipity.py
 !research_folders.py
+!concordance.py
 !investigation.py
 !adaptive_research.py
 !research_retrieval.py
@@ -25,8 +26,8 @@
 !hypothesis.py
 !nli_local.py
 !evidence_decision.py
-!news.py
-!news_store.py
+!retire_legacy.py
+!panther_memory.py
 !public_fetch.py
 !Allusion.html
 !config/
