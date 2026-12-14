@@ -1,446 +1,181 @@
-# Allusion
+<p align="center">
+  <img src="assets/allusion-medieval-tree.png" width="210" alt="Allusion’s illuminated golden tree with olive leaves">
+</p>
 
-**Allusion** is a research scout for discovering emerging ideas, hidden patterns, and underexplored opportunities across the public web.
+<h1 align="center">Allusion</h1>
 
-Instead of answering questions directly, Allusion explores a topic, gathers public sources, detects recurring signals, and builds a structured research map that helps users investigate a field more efficiently.
+<p align="center">
+  <strong>Follow a question from its first source to the passage that changes your mind.</strong>
+</p>
 
----
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#your-first-investigation">First investigation</a> ·
+  <a href="#finding-connections">Finding connections</a> ·
+  <a href="#living-binding">Living Binding</a> ·
+  <a href="#development">Development</a>
+</p>
 
-## Why Allusion?
+Allusion is a standalone research workspace for searching the public web, bringing
+your own sources into a project, and testing ideas against exact passages. Each
+saved report grows a leaf on a manuscript-inspired tree. Follow a branch back to
+an earlier question, compare two collections, or record why you revised a claim.
 
-Most search tools answer:
+**Start with a question.** For example, *How did cities decide which streets to
+light first, and whose accounts challenge the official reasons?* You could start
+with council minutes, add a historian’s interpretation, then compare both with
+letters from residents. Each claim can retain the passages that support or challenge it,
+your assessment, and the questions you still have.
 
-> What exists?
+## Quick start
 
-Allusion attempts to answer:
+[Download the source ZIP](https://github.com/PekeBlackHat/Allusion/archive/refs/heads/main.zip)
+and extract it, or clone the repository.
 
-> What is worth investigating?
-
-Its goal is to help researchers, engineers, students, founders, and curious builders discover promising directions before they become mainstream.
-
----
-
-## Features
-
-* Public web exploration
-* Text extraction from public PDF papers and reports
-* Source discovery and ranking
-* Query-aware ranking with visible term-match explanations across subjects
-* Niche signal detection
-* Research observations
-* Repeated theme extraction
-* Emerging topic discovery
-* Markdown research reports
-* Privacy-first design
-
----
-
-## Quick Start
-
-### Requirements
-
-* Python 3.11.5+
-* Internet connection
-
-### Installation
-
-```bash
+```sh
 git clone https://github.com/PekeBlackHat/Allusion.git
-
 cd Allusion
-
-pip install -r requirements.txt
 ```
 
-### Launch the Web Interface
+| Platform | Start Allusion from the project folder |
+| --- | --- |
+| Windows | Double-click **Start Allusion.cmd** |
+| macOS | Double-click **Start Allusion.command** or run `bash "Start Allusion.command"` |
+| Linux | Run `python3 bootstrap.py` |
 
-For Windows or Mac setup, extract `dist/Allusion-Windows-Mac.zip` and double-click
-**Start Allusion.cmd** (Windows) or **Start Allusion.command** (Mac). It creates a local `.venv`, installs only the research
-dependencies, and opens the browser. If Python is missing, it offers a Windows
-Package Manager installation with a local confirmation. On Mac, it directs you
-to Python's official installer if Python is missing. See [SETUP.md](SETUP.md).
-The **Setup & share** menu also downloads this bundle from a running local app.
-Build a fresh bundle with `python build_package.py` after rebuilding the HTML.
+Use **Python 3.11.5 or newer**. Python 3.12 is recommended. The launcher
+creates a private `.venv`, installs the core dependencies on first use, and
+opens Allusion in your browser. The default address is [127.0.0.1:8765](http://127.0.0.1:8765/).
+If that port is busy, use the address printed in the terminal. Keep the
+terminal open while you work. Press **Ctrl+C** to stop the server.
 
-The three feature cards now include custom medieval botanical, celestial, and
-journal illustrations. Artwork is embedded so shared HTML files do not depend
-on an asset server. The prompt keeps its visible label without placeholder copy.
+First setup and public searches require internet access. Semantic comparison
+may download model files on first use. Inference runs on the computer hosting
+Allusion. No model API key is required. See the [setup guide](SETUP.md) for
+Python installation, launcher troubleshooting, and shared access.
 
-### Revocable shared research
+## Your first investigation
 
-Run `python access_control.py init`, privately retain the owner key, and start
-`python server.py --shared`. Open `/admin` to create recipient keys, revoke
-individual keys, or pause/restore all recipient access. Each recipient sees only
-their own reports and jobs; existing local archives remain private. State persists
-in `.allusion/access.json`, which is excluded from Git and from the setup ZIP.
+1. **Ask a question.** Under **Search options**, choose **Follow the subject**
+   for a concept or **Follow the words** to track wording across contexts.
+   Put an exact phrase in double quotes. Choose **Seek primary sources** or
+   **Seek secondary sources** when the source’s role matters.
+2. **Inspect the report.** Open **Why this source?** to check the evidence
+   behind a classification. Use **All candidates** to see what was excluded
+   or unavailable. A primary source can still be unreliable.
+3. **Build a project.** Open **Projects** and choose **New empty folder**. Drag saved
+   reports from **Unfiled research** into it, or use **Move selected…**.
+   Use **Add research** to bring in a public URL, a text-based PDF, or a
+   pasted excerpt. You can also look up a Chicago citation. Review the
+   match before treating it as evidence. Scanned pages need OCR beforehand.
+4. **Follow a leaf.** Opening a project takes you to its tree. Select a leaf
+   and choose **Open saved report**. **Saved reports** opens the project workspace, where
+   you can search saved material, investigate a claim, or build a map.
+5. **Test an explanation.** In **Investigation**, enter a question and choose
+   **Prepare research**. Review the directions before starting a run. You can
+   attach passages as support, challenge, or context and record your own
+   assessment. **Refine this direction** keeps the parent investigation intact.
 
-To use those controls remotely, deploy the service behind an HTTPS reverse proxy
-with `--shared --public-url` set to its actual public origin. No hosting or domain
-is provisioned automatically. Share the hosted URL and keys for revocable access;
-share the Windows/Mac ZIP only for independent installations. Revocation cannot undo
-downloads or disable independent local copies. See [SETUP.md](SETUP.md) for details.
+[Organizing projects](PROJECTS.md) · [Evidence review](INVESTIGATION.md) ·
+[Adaptive research and retrieval limits](ADAPTIVE_RESEARCH.md)
 
-### Manual launch
+## Finding connections
 
-The new HTML interface has a multiline prompt composer, a tree illustration,
-an archive browser, and report exports. Run:
+| What you want to do | Where to go | What happens |
+| --- | --- | --- |
+| Find new material around one collection | **Saved reports → Serendipity map** | Compares passages across 1–30 saved items and can follow leads into public papers, repositories, and PDFs. |
+| Bring collections together temporarily | **Compare folders → Prepare Graft** | Saves a snapshot of 2–8 populated folders, up to 30 items total. Reports stay in their original projects. |
+| Look for overlooked passages from one leaf | Confirm the starting leaf, then **Run Hunt** | The Panther’s Hunt compares captured text locally within the selected Graft. It performs no web search. |
 
-```bash
+A Graft is ready when you can see the starting leaf and **Run Hunt**.
+You can change that leaf before searching. A Hunt separates
+new cross-folder leads, new within-folder leads, and earlier comparisons under
+**Revisit**. It can return no qualifying connection. Open both passages to
+inspect their wording and locators before deciding whether to keep a lead.
+
+**A kept lead is still unverified.** Similar language, a shared citation,
+or two websites repeating one account can suggest a question. Establishing
+independent evidence and judging the claim require review.
+
+[Serendipity methods and coverage](SERENDIPITY.md) · [Grafts and the Panther’s Hunt](CONCORDANCE.md)
+
+## Living Binding
+
+Turn on **Living Binding** at the top of the tree to explore your project
+as an illuminated manuscript. Switch back in place, or use **Tree settings → Reduce motion here**. You can reach the research through text controls, too.
+
+| In the manuscript | What you can inspect |
+| --- | --- |
+| Binding Serpent | **Question lineage** follows recorded earlier questions and refinements. |
+| Bearded Graft Hybrid | A prepared scope is ready for a Hunt. The winged Pinwheel is an ornamental visitor. |
+| Winged Readers | **Open both passages** unfolds a pair of captured texts for comparison. |
+| Central Root Bearer | In **Saved claims**, compare a claim with its source. **Examine the reasoning** opens the Third Face for notes and unresolved evidence. |
+| Crowned Manticore | **Revise with a reason** preserves the earlier wording, your reason, and any evidence you link. |
+| Five-headed Hydra | **Record competing explanations** groups claims around one observation. Crossed necks point to a shared source. Open the book marker to see how each explanation uses it. |
+| The Root That Eats Itself | **Source trails** traces a documented citation back to an earlier work in the same chain. A loop alone says nothing about whether the claim is true. |
+
+## Saving, sharing, and privacy
+
+- **Share a report.** Export HTML for reading, Markdown for editing, JSON for
+  reopening, or CSV for the source list. **Print / Save PDF** uses the browser’s
+  print dialog. Review exports for quotations, notes, and research context before sharing.
+- **Read offline.** Open `Allusion.html` and choose **Open a saved report**
+  to read an exported JSON file. Keep the file for later sessions. Live search, extraction, and project storage require the Python server.
+- **Keep a local library.** Back up `research_archive/` and `.allusion/`
+  together. They live in the project directory by default. Set
+  `ALLUSION_DATA_DIR` to choose a different data directory. Keep both folders private.
+- **Understand network use.** Public searches send queries to search providers.
+  Web-enabled discovery can use terms from saved passages. Publishers receive
+  requests for the pages and documents Allusion retrieves.
+- **Host for others.** Shared mode supports recipient keys and an owner
+  dashboard at `/admin`. The owner can see submitted questions, run status,
+  and saved reports. Revoking access cannot recall downloads or disable an
+  independent installation. See [cloud deployment](CLOUD_SETUP.md),
+  [privacy](PRIVACY.md), and [security](SECURITY.md).
+
+**Upgrading from a version with Dispatches?** Stop the old server before
+updating. On first startup the new server archives saved editions and settings
+under `.allusion/retired/dispatches-v1/`. The news feed has been retired.
+
+## Development
+
+The main browser app runs on [server.py](server.py). [allusion.py](allusion.py)
+handles web research, [adaptive_research.py](adaptive_research.py) plans
+investigations, and [concordance.py](concordance.py) compares saved collections
+using the [passage index](passage_index.py).
+
+The checked-in `Allusion.html` includes the interface, illustrations, and fonts.
+Edit the template, scripts, and styles in [web/](web/) or the artwork in
+[assets/](assets/), then rebuild with `python build_html.py`.
+
+For manual setup, activate a Python virtual environment and run the following
+from the repository root.
+
+```sh
+python -m pip install -r requirements-core.txt
 python server.py
 ```
 
-Open **http://127.0.0.1:8765**. Enter submits the question; Shift+Enter inserts a
-new line. A running search reports its source-fetch progress and can be resumed
-after refreshing the page in the same tab. Previous reports appear in the library.
+| Task | Command |
+| --- | --- |
+| Search from the terminal | `python allusion.py "Early electric street lighting" --source-focus primary --max-results 8` |
+| Build the Windows and macOS setup ZIP | `python build_package.py` |
+| Build the cloud deployment ZIP | `python build_cloud_package.py` |
+| Run the original Streamlit interface | `python -m streamlit run app.py` |
 
-The tree artwork is inspired by medieval illuminated manuscripts, using olive
-leaves, ivory branches, and gilded roots. To edit the HTML interface, change
-`web/Allusion.template.html`, then run `python build_html.py` to rebuild the
-self-contained `Allusion.html` with its embedded artwork. No frontend packages or
-external fonts are required.
+For the full test suite or Streamlit, install `requirements.txt`. The interface
+tests also require Node.js. The browser application itself needs no Node build step.
 
-### Share and export
-
-* **Save HTML app** downloads a self-contained copy of `Allusion.html`, including
-  its illustration, styles, and scripts. It does not embed your research history.
-* Double-click the HTML file to use the offline report reader. **Open a saved
-  report** accepts Allusion JSON exports locally, without uploading them.
-* **Export report** offers standalone HTML, Markdown, JSON, and a sources CSV.
-  **Print / Save PDF** opens your browser's print dialog; choose Save as PDF there.
-* Shared HTML reports are readable without Allusion or Python. Use JSON when the
-  recipient wants to reopen a report inside the application. Imported reports
-  remain available for the current page session; retain the JSON file for later.
-
-An HTML file alone cannot run the Python web-search and PDF-extraction engine.
-For live research, the recipient needs this project, its Python dependencies,
-and `python server.py`. The server binds to your own computer only. This is a
-local application, not a public hosted link; public hosting would need a separate
-deployment with authentication and resource limits. Opening the HTML from other
-static hosting sites enables the offline reader, not live research.
-
-### Original Streamlit Interface
-
-The previous interface remains available:
-
-```bash
-python -m streamlit run app.py
+```sh
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+node tests/test_html.mjs
+node tests/test_atmosphere.mjs
 ```
 
----
-
-## Example Query
-
-```text
-underexplored AI agent architectures
-```
-
-Allusion explores public sources and produces:
-
-* Ranked Sources
-* Research Observations
-* What Looks Niche
-* Repeated Themes
-* Source Keywords
-* Research Leads
-
----
-
-## Research Workflow
-
-Sources are ranked against the original query, rather than the expanded search
-string. Subject-term coverage in the title (50%), search snippet (15%), and
-extracted text (35%) determines relevance. Conversational filler is ignored;
-repeating a keyword does not increase relevance. Discovery/research indicators
-provide a secondary adjustment, and software-specific bonuses apply only to
-technical queries. A source with no matching subject terms receives zero rank.
-
-The interface and Markdown reports show research rank, query relevance, and
-matched/missing terms. These scores are transparent heuristics, not measures of
-scientific quality or confidence. Matching is lexical with basic plural handling;
-it does not yet understand synonyms or paraphrases. Search expansion is kept short
-and preserves queries that already explicitly ask for research or documentation.
-
-```text
-Query
-↓
-Search
-↓
-Extract
-↓
-Score
-↓
-Observe
-↓
-Rank
-↓
-Report
-```
-
----
-
-## Example Research Questions
-
-### Technology
-
-```text
-future of autonomous systems
-```
-
-```text
-underexplored technologies with growing adoption
-```
-
-### Innovation & Trends
-
-```text
-emerging ideas gaining traction across industries
-```
-
-```text
-early signals of technological change
-```
-
-### Science & Research
-
-```text
-unresolved scientific questions with active research
-```
-
-```text
-competing explanations for a complex phenomenon
-```
-
-### Business & Society
-
-```text
-industries likely to be transformed by emerging technologies
-```
-
-```text
-shifts in consumer behavior and market trends
-```
-
-### Project Discovery
-
-```text
-interesting open source projects solving real-world problems
-```
-
-```text
-underexplored opportunities for builders and researchers
-```
-
-### Personal Interests & Projects
-
-```text
-underexplored approaches to a personal project
-```
-
-```text
-emerging ideas and techniques within a topic of interest
-```
-
-### General Exploration
-
-```text
-hidden patterns across public sources on a given topic
-```
-
-```text
-what researchers, developers, and communities are discussing before it becomes mainstream
-```
-
----
-
-### Trend Exploration
-
-```text
-emerging trends in renewable energy storage
-```
-
-```text
-niche communities driving new consumer technologies
-```
-
----
-
-
-## What Makes Allusion Different?
-
-Allusion is designed to prioritize:
-
-* Research papers
-* Open-source repositories
-* Technical reports
-* Academic sources
-* Emerging projects
-* High-signal domains
-
-Rather than simply summarizing information, it attempts to surface useful sources, recurring themes, and potential research directions.
-
----
-
-## Follow your research further
-
-The HTML interface uses an illuminated initial, subtle ink grain, and numbered
-folio cards. **Your tree & library** holds one medieval tree across all subjects.
-It starts bare and gains one leaf per completed, saved report, including follow-ups.
-Existing saved reports count automatically; imports and unfinished jobs do not.
-Each painted leaf opens its report, and the newest leaf has a gilded highlight.
-The bare ivory-and-gold tree and olive leaf artwork match the original Allusion
-emblem; see [the saved artwork and prompts](assets/research-tree-artwork.md). The canopy shows the
-latest 120 leaves; the total and the library below include all saved reports.
-As the library grows, the painted tree quietly reveals new finishes. Only the
-earned finish is shown, with no progress bar or next-tier hints. Upgrades preserve
-the full canopy and every report; the finish is restored from the account's saved count.
-Growth is restored from the archive on reload. Shared hosting scopes it to the
-recipient's account; local mode uses that installation's library. Reports retain
-an **Earlier questions** path instead of a separate tree. Small mandrake and
-hound illustrations take their subject matter from the user's bestiary reference;
-see [artwork and generation prompts](assets/manuscript-marginalia.md).
-Fonts, illustrations, and styles are embedded in the shared HTML.
-
-New HTML reports suggest up to three questions drawn from exact passages in
-readable, relevant sources. Open **What sparked this?** to inspect each citation,
-then choose **Explore this direction**. Suggestions use local phrase extraction
-across subjects, without an API key or a fixed list of research topics. They are
-questions to investigate, not generated answers or verified disagreements.
-Sparse or inaccessible sources may produce fewer suggestions.
-
-The composer continues the open saved report by default. Add optional interests
-for that exploration, or use **Start fresh** / **New exploration** to reset its
-context. Each branch saves its original question, recent trail, interests, and
-previously read URLs. Click an earlier question to branch from there. Readable
-parent sources can be reused as saved snapshots and are labeled as seen earlier.
-Memory retains the latest 12 ancestor questions and up to 200 source URLs.
-
-Under a source, open **Read & investigate**, select 20–600 characters, and choose
-**Investigate this**. The server checks the passage against the saved source and
-keeps its attribution in the new report. Shared users can continue only reports
-they own; interests and trails do not transfer between users or fresh explorations.
-
-HTML, Markdown, and JSON exports include follow-up evidence and trail context.
-Saved server reports can be resumed after restarting Allusion. Imported JSON
-files remain local, read-only reports; they are not uploaded to create a trail.
-Older reports still open, but new suggestions appear on newly generated reports.
-
-## Cloud owner dashboard and historical research
-
-The shared-service owner dashboard at `/admin` shows submitted research by
-recipient, question, time, source preference, run status, and report. It supports
-temporary block/restore, permanent key revocation, and pause/restore for everyone.
-Recipients see a notice explaining owner visibility. Imported files and device
-history are not collected.
-
-Choose **Seek primary sources** or **Seek secondary sources** in the composer.
-There is no strict mode. The result filter separates primary material, secondary
-interpretation, mixed pages, reference overviews, and unclassified candidates.
-It excludes clearly unrelated material and overlapping copies from the primary
-and secondary views. **All candidates** preserves the complete audit, including
-unavailable items. Themes and follow-up directions use the matching sources.
-
-History searches recognize broad events, periods, empires, and wars. Other topics
-continue to use empirical, literary, or general query plans. Six search passes
-merge results across sites; up to two refinement passes can follow document names
-encountered in the text. Original-item links are followed one hop, at most two per
-parent, with the existing public-network, redirect, timeout, and size checks.
-Collection navigation, missing-page edit links, and login links are excluded.
-
-The source count is a target. Focused searches read at most `N + min(max(N, 8), 20)`
-candidates, including failed downloads and linked items. General searches retain
-an N-source limit. The report records search queries, reads, distinct matching
-sources, and shortfalls. Documents are not relabeled to fill the target.
-
-Classification uses the actual question and retrieved material. Paragraphs and
-legacy document headings are preserved; a catalogue, browser challenge, reference
-entry, or title mentioning manuscripts is not treated as a readable primary source.
-Dated testimony, personal accounts, legal clauses, transcriptions, and original
-empirical studies can support primary labels. Historical explanation and analysis
-can support secondary labels without needing the phrase “this article argues.”
-A source's role is separate from its quality: a popular history article can be
-secondary without being peer-reviewed or reliable.
-
-**Why this source?** shows the reasoning, exact evidence passages, creator and
-dates when supplied, and uncertainties. HTML, Markdown, JSON, and CSV exports keep
-all candidates and their evidence. Older reports remain readable with their saved
-labels; run a new search for updated classification. CLI: `--source-focus primary`
-or `--source-focus secondary`. The Streamlit interface has the same source choices.
-
-These are conservative English-language heuristics, not source authentication or
-an expert historical judgment. The saved text is limited to 9,000 characters;
-image-only PDFs still require OCR. Search availability, missing metadata, and
-inaccessible repositories can leave broad questions without a matching primary
-source. Publication dates must not be mistaken for original creation dates.
-
-`python tests/benchmark_sources.py` runs 22 authored regression cases.
-`python -m unittest discover -s tests` also checks snapshots of actual history
-results, historical scope, sourcebook extraction, blocked pages, duplicate copies,
-retrieval limits, ownership, and exports. For an opt-in public-web evaluation, run
-`python tests/live_history_check.py --output .allusion/history-check.json`.
-It searches six general history questions with both filters without saving anything
-to the user's research archive. Live counts measure retrieval behavior, not
-independently established precision or recall.
-
-See [CLOUD_SETUP.md](CLOUD_SETUP.md) for Docker Compose, HTTPS, persistent storage,
-backup, and owner initialization. `python build_cloud_package.py` builds
-`dist/Allusion-Cloud.zip` without private state. Hosting is not provisioned by the
-build. A cloud server uses its own hardware and stays available while your
-computer is off. Docker container execution requires a Docker installation;
-the app still runs locally without Docker.
-
-## Privacy
-
-Allusion analyzes only publicly accessible information.
-
-It does not access:
-
-* Email
-* Contacts
-* Calendars
-* Private accounts
-* Private files
-* Content behind authentication
-
----
-
-## Limitations
-
-Allusion is an exploratory research tool, not an authoritative source.
-
-Research observations and detected patterns may be incomplete, incorrect, or speculative.
-
-Users should review the ranked sources and verify important conclusions independently.
-
-PDF sources are detected by their content type or PDF file signature and use the
-same ranking and reporting pipeline as webpages. Extraction reads up to the first
-50 pages, stopping once enough text is collected for the existing 9,000-character
-source limit. Scanned/image-only PDFs require OCR, which is not supported.
-Password-protected and textless PDFs are skipped with an explanation; malformed
-PDFs are recorded as parse failures so the rest of the research run can continue.
-
----
-
-## Philosophy
-
-Allusion is not a chatbot.
-
-It is a research scout.
-
-Its purpose is to reveal signals, sources, patterns, and opportunities hidden across public technical information.
-
-
-## Serendipity map
-
-The home page maps a folder of saved reports, comparing their source evidence and tracing concepts across scholarly records, specialist websites, archives and PDFs using a local CPU embedding model. It reads source text, widens searches with context from the starting evidence, and follows selected bibliography/full-text links one step further. OpenAlex is optional coverage: a rate limit does not stop web discovery. Closer source matches and tentative semantic leads are distinguished, with both passages and the discovery route retained. Website labels are hostnames, not invented academic disciplines. The map can return no branches when evidence is insufficient. Clear map removes its derived output while keeping the research report. See [SERENDIPITY.md](SERENDIPITY.md) for installation, privacy, budgets and coverage limits.
-
-
-Research folders: in **Your tree & library**, select related saved reports and create a folder or move them into one. **Open folder map** pools their evidence into a separate Serendipity map (up to 30 reports). Folder maps can be cleared, rebuilt, and downloaded as HTML/JSON. Removing a folder keeps its reports. See [SERENDIPITY.md](SERENDIPITY.md#research-folders).
-
-### Upgrading older libraries
-
-Stop the previous server before starting the new version. The first startup
-archives saved Dispatches topics, seen URLs and news editions under
-`.allusion/retired/dispatches-v1/` in the configured Allusion data directory.
-The archive is local and private. It is excluded from packages and has no
-viewer, subscription or refresh service. Existing shared research audit
-records and historical Graft snapshots retain their provenance.
+Both packaging scripts write to `dist/`. Rebuild the HTML first if you changed
+the interface. Keep personal reports, recordings, credentials, and model caches
+out of distributions.
+
+[Roadmap](ROADMAP.md) · [Manuscript artwork and reuse terms](assets/arbor-bestiary-notices.md) ·
+[Binding artwork](assets/binding-artwork.md) · [Typography](assets/artwork.md)
